@@ -7,7 +7,7 @@
   var CONFIG = {
     brand: 'HARU TRIP',
     brandKo: '하루트립',
-    version: '1.0.0',
+    version: '1.0.1',
     siteUrl: 'https://kangdongyoen.github.io/haru-trip/',
     links: {
       /* 실제 오픈된 HARU PRESS 무료 AI 프롬프트 아카이브 (검증 완료) */

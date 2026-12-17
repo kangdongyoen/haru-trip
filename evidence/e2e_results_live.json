@@ -1,8 +1,8 @@
 {
  "base_url": "https://kangdongyoen.github.io/haru-trip/",
  "live": true,
- "total": 64,
- "passed": 64,
+ "total": 66,
+ "passed": 66,
  "failed": 0,
  "results": [
   {
@@ -226,14 +226,24 @@
    "detail": "{'header': 'none', 'planner': 'none', 'toolbar': 'none', 'controls': 'none', 'day': 'block', 'printHead': 'flex'}"
   },
   {
+   "name": "인쇄 뷰: 일정 항목 본문이 가로로 넓게 배치(레이아웃 찌그러짐 없음)",
+   "ok": true,
+   "detail": "{'item': 762.6875, 'body': 635.03125, 'slot': 40, 'costRight': 769, 'itemRight': 778}"
+  },
+  {
    "name": "인쇄용 PDF 생성(A4)",
    "ok": true,
-   "detail": "471143 bytes"
+   "detail": "455506 bytes"
   },
   {
    "name": "PDF 페이지 1장 이상·일정 텍스트 포함",
    "ok": true,
-   "detail": "pages=10"
+   "detail": "pages=4"
+  },
+  {
+   "name": "PDF 분량 절제(4일 일정 6쪽 이내, 레이아웃 정상)",
+   "ok": true,
+   "detail": "pages=4"
   },
   {
    "name": "PDF에도 금지 표기 0건",
@@ -326,5 +336,5 @@
    "detail": "[]"
   }
  ],
- "at": "2026-12-17 09:33:56"
+ "at": "2026-12-17 09:36:23"
 }

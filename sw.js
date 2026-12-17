@@ -1,13 +1,13 @@
 /* HARU TRIP service worker: 앱 셸 캐시 + 오프라인 대응 */
-const CACHE_NAME = 'haru-trip-v1.0.0';
+const CACHE_NAME = 'haru-trip-v1.0.1';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/style.css',
-  './js/config.js',
-  './js/data-cities.js',
-  './js/planner.js',
-  './js/app.js',
+  './css/style.css?v=1.0.1',
+  './js/config.js?v=1.0.1',
+  './js/data-cities.js?v=1.0.1',
+  './js/planner.js?v=1.0.1',
+  './js/app.js?v=1.0.1',
   './manifest.webmanifest',
   './icons/favicon.svg',
   './icons/icon-192.png',
