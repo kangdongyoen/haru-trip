@@ -891,12 +891,30 @@ button { cursor: pointer; }
     border: 0.75pt solid #aaa !important;
     padding: 9pt 11pt !important;
     border-radius: 5pt !important;
+  }
+  .day-card { break-inside: auto !important; }
+  .budget-card, .checklist-card { break-inside: avoid; }
+  .day-list { gap: 7pt !important; }
+  .day-head { break-after: avoid; }
+  .block-head { break-after: avoid; }
+  .block-head p { display: none !important; }
+  .plan-item {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 7pt !important;
+    background: #fff !important;
+    border: 0.5pt solid #ddd !important;
+    padding: 4pt 6pt !important;
+    border-radius: 4pt !important;
     break-inside: avoid;
   }
-  .day-list { gap: 7pt !important; }
-  .plan-item { background: #fff !important; border: 0.5pt solid #ddd !important; padding: 3pt 5pt !important; border-radius: 4pt !important; break-inside: avoid; }
+  .item-slot { flex: 0 0 30pt !important; justify-content: center; text-align: center; margin-top: 0 !important; }
+  .item-body { flex: 1 1 auto !important; min-width: 0 !important; gap: 1pt !important; }
+  .item-cost { flex: 0 0 auto !important; margin-left: auto; padding-top: 0 !important; }
+  .item-meta { gap: 3pt !important; }
+  .item-name { font-size: 10pt !important; }
   .drag-handle, .item-controls, .add-item { display: none !important; }
-  .item-note { color: #333 !important; font-size: 9pt !important; }
+  .item-note { color: #333 !important; font-size: 8.5pt !important; line-height: 1.4 !important; }
   .item-tag, .item-slot { border: 0.5pt solid #999 !important; background: #fff !important; color: #333 !important; }
   .day-badge { background: #111 !important; color: #fff !important; }
   .block-head h3, .day-title, .item-name, .budget-main-value, .budget-cat-amount, .bill-name { color: #111 !important; }

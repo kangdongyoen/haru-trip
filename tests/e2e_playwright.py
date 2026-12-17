@@ -304,6 +304,8 @@ def main():
         called = page.evaluate("() => window.__printCalled")
         rec("인쇄/PDF 버튼 → window.print() 호출", called == 1, called)
         page.emulate_media(media="print")
+        page.set_viewport_size({"width": 794, "height": 1123})
+        page.wait_for_timeout(150)
         print_disp = page.evaluate("""() => ({
             header: getComputedStyle(document.querySelector('.site-header')).display,
             planner: getComputedStyle(document.querySelector('#planner')).display,
@@ -315,21 +317,34 @@ def main():
         rec("인쇄 뷰: 헤더·입력폼·툴바·편집버튼 숨김, 일정 카드 표시",
             print_disp["header"] == "none" and print_disp["planner"] == "none" and print_disp["toolbar"] == "none"
             and print_disp["controls"] == "none" and print_disp["day"] != "none" and print_disp["printHead"] != "none", str(print_disp))
+        item_dims = page.evaluate("""() => {
+            const it = document.querySelector('.plan-item');
+            const body = it.querySelector('.item-body').getBoundingClientRect();
+            const slot = it.querySelector('.item-slot').getBoundingClientRect();
+            const cost = it.querySelector('.item-cost').getBoundingClientRect();
+            return { item: it.getBoundingClientRect().width, body: body.width, slot: slot.width, costRight: Math.round(cost.right), itemRight: Math.round(it.getBoundingClientRect().right) };
+        }""")
+        rec("인쇄 뷰: 일정 항목 본문이 가로로 넓게 배치(레이아웃 찌그러짐 없음)",
+            item_dims["body"] > item_dims["slot"] * 3 and item_dims["body"] > item_dims["item"] * 0.5 and item_dims["costRight"] <= item_dims["itemRight"] + 2, str(item_dims))
         pdf_path = os.path.join(EVID, "print_preview_desktop.pdf")
         page.pdf(path=pdf_path, format="A4", print_background=True)
         pdf_size = os.path.getsize(pdf_path)
         rec("인쇄용 PDF 생성(A4)", pdf_size > 20000, f"{pdf_size} bytes")
         try:
-            import fitz
-            doc = fitz.open(pdf_path)
+            import pymupdf
+            doc = pymupdf.open(pdf_path)
             pages = doc.page_count
             pdf_text = "".join(doc[i].get_text() for i in range(pages))
             rec("PDF 페이지 1장 이상·일정 텍스트 포함", pages >= 1 and "도쿄" in pdf_text and "예상 경비" in pdf_text, f"pages={pages}")
+            rec("PDF 분량 절제(4일 일정 6쪽 이내, 레이아웃 정상)", 1 <= pages <= 6, f"pages={pages}")
             rec("PDF에도 금지 표기 0건", ("\u2014" not in pdf_text and "\u2013" not in pdf_text and "루센트" not in pdf_text))
+            for pi in range(min(pages, 8)):
+                doc[pi].get_pixmap(dpi=100).save(os.path.join(EVID, f"print_preview_p{pi + 1}.png"))
             doc.close()
         except Exception as e:
             rec("PDF 페이지 검사", False, str(e))
         page.emulate_media(media="screen")
+        page.set_viewport_size({"width": 1440, "height": 900})
 
         # 14. PWA
         pwa = page.evaluate("""async () => {

@@ -1,8 +1,8 @@
 {
- "base_url": "http://127.0.0.1:37351/",
+ "base_url": "http://127.0.0.1:41353/",
  "live": false,
- "total": 64,
- "passed": 64,
+ "total": 66,
+ "passed": 66,
  "failed": 0,
  "results": [
   {
@@ -83,7 +83,7 @@
   {
    "name": "URL 파라미터 반영(?dest=tokyo&days=4...)",
    "ok": true,
-   "detail": "http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000"
+   "detail": "http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000"
   },
   {
    "name": "금지 표기 0건(데스크톱 결과)",
@@ -193,7 +193,7 @@
   {
    "name": "공유 버튼: 클립보드에 현재 공유 URL 복사",
    "ok": true,
-   "detail": "clip=http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p url=http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p"
+   "detail": "clip=http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p url=http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p"
   },
   {
    "name": "공유 완료 토스트 표시",
@@ -226,14 +226,24 @@
    "detail": "{'header': 'none', 'planner': 'none', 'toolbar': 'none', 'controls': 'none', 'day': 'block', 'printHead': 'flex'}"
   },
   {
+   "name": "인쇄 뷰: 일정 항목 본문이 가로로 넓게 배치(레이아웃 찌그러짐 없음)",
+   "ok": true,
+   "detail": "{'item': 762.6875, 'body': 635.03125, 'slot': 40, 'costRight': 769, 'itemRight': 778}"
+  },
+  {
    "name": "인쇄용 PDF 생성(A4)",
    "ok": true,
-   "detail": "471143 bytes"
+   "detail": "455506 bytes"
   },
   {
    "name": "PDF 페이지 1장 이상·일정 텍스트 포함",
    "ok": true,
-   "detail": "pages=10"
+   "detail": "pages=4"
+  },
+  {
+   "name": "PDF 분량 절제(4일 일정 6쪽 이내, 레이아웃 정상)",
+   "ok": true,
+   "detail": "pages=4"
   },
   {
    "name": "PDF에도 금지 표기 0건",
@@ -326,5 +336,5 @@
    "detail": "[]"
   }
  ],
- "at": "2026-12-17 09:31:08"
+ "at": "2026-12-17 09:35:29"
 }
