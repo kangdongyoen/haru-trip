@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HARU TRIP">
+  <rect width="512" height="512" rx="112" fill="#101a2b"/>
+  <circle cx="256" cy="256" r="165" fill="none" stroke="#c39a58" stroke-width="13"/>
+  <circle cx="256" cy="256" r="128" fill="#17253c"/>
+  <polygon points="150,270 362,142 295,360 252,270" fill="#f7f2e8"/>
+  <polygon points="252,270 295,360 320,260" fill="#c39a58"/>
+  <line x1="252" y1="270" x2="362" y2="142" stroke="#17253c" stroke-width="8"/>
+  <circle cx="125" cy="380" r="7" fill="#c39a58"/>
+  <circle cx="165" cy="400" r="7" fill="#c39a58"/>
+  <circle cx="205" cy="395" r="7" fill="#c39a58"/>
+</svg>

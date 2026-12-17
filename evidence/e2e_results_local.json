@@ -1,0 +1,330 @@
+{
+ "base_url": "http://127.0.0.1:37351/",
+ "live": false,
+ "total": 64,
+ "passed": 64,
+ "failed": 0,
+ "results": [
+  {
+   "name": "데스크톱: 랜딩 로드·히어로 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "도시 선택 카드 6개",
+   "ok": true,
+   "detail": "6"
+  },
+  {
+   "name": "인기 도시 카드 6개",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "도시 프리셋(도쿄·오사카·다낭·제주·방콕·파리)",
+   "ok": true,
+   "detail": "['도쿄', '오사카', '다낭', '제주', '방콕', '파리']"
+  },
+  {
+   "name": "전환 카드 1: 항공·숙소 최저가 확인",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "전환 카드 2: 여행 체크리스트 & 해외여행 AI 프롬프트 가이드북",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "준비 중 제휴 링크는 가짜 링크 없이 비활성 버튼으로 안내",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "항공 카드에 가짜 외부 링크 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "가이드북 카드: 실제 HARU PRESS 아카이브 링크 연결",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "폼 선택 상태(도쿄·4일·커플·맛집·예산 120만)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "일정 생성: 도쿄 4일 → 일차 카드 4개",
+   "ok": true,
+   "detail": "4"
+  },
+  {
+   "name": "일정 생성: 하루 4개(오전/점심/오후/저녁) × 4일 = 16항목",
+   "ok": true,
+   "detail": "16"
+  },
+  {
+   "name": "타임라인 오전·점심·오후·저녁 순서",
+   "ok": true,
+   "detail": "['오전', '점심', '오후', '저녁']"
+  },
+  {
+   "name": "요약 헤더에 도시·일수 표시",
+   "ok": true,
+   "detail": "JP도쿄 4일 일정"
+  },
+  {
+   "name": "상태: dest=tokyo·days=4·who=couple·style=food·budget=1200000",
+   "ok": true,
+   "detail": "{'dest': 'tokyo', 'days': 4, 'who': 'couple', 'style': 'food', 'budget': 1200000}"
+  },
+  {
+   "name": "URL 파라미터 반영(?dest=tokyo&days=4...)",
+   "ok": true,
+   "detail": "http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000"
+  },
+  {
+   "name": "금지 표기 0건(데스크톱 결과)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "경비: 1인 예상 경비 표시 = 계산 엔진 값",
+   "ok": true,
+   "detail": "908,500원 vs 908,500원"
+  },
+  {
+   "name": "경비: 카테고리 6행 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "경비: 카테고리 합 = 총액",
+   "ok": true,
+   "detail": "1817000 vs 1817000"
+  },
+  {
+   "name": "경비: 항공·숙소·식비·교통·입장권·쇼핑·기타 라벨",
+   "ok": true,
+   "detail": "['항공', '숙소', '식비', '교통', '입장권·액티비티', '쇼핑·기타']"
+  },
+  {
+   "name": "예산 비교 문구 표시",
+   "ok": true,
+   "detail": "예산보다 291,500원 여유가 있어요. (예산 대비 -24%)"
+  },
+  {
+   "name": "체크리스트 항목 15개 이상",
+   "ok": true,
+   "detail": "17"
+  },
+  {
+   "name": "체크리스트 초기 0/전체",
+   "ok": true,
+   "detail": "준비 완료 0 / 17 · 0%"
+  },
+  {
+   "name": "위로 이동 버튼: 0일차 2번째 항목이 1번째로 이동",
+   "ok": true,
+   "detail": "['숙소 근처 소바·우동 첫 끼', '하네다·나리타 공항 도착 & 시내 이동', '호텔 체크인 & 주변 거리 산책', '첫날 저녁: 이자카야·라멘']"
+  },
+  {
+   "name": "편집 후 URL에 일정 인코딩(p=) 포함",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "삭제 버튼: 항목 1개 감소(16→15)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "삭제 후 경비: 1인 비용×2인 만큼 정확히 감소",
+   "ok": true,
+   "detail": "1787000 vs 1787000"
+  },
+  {
+   "name": "직접 추가: 일정 16개로 복구·이름 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "직접 추가 후 경비: 식비 +15,000원×2인 반영",
+   "ok": true,
+   "detail": "1817000 vs 1817000"
+  },
+  {
+   "name": "직접 추가 항목 비용 표시 15,000원",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "드래그로 순서 이동(3번째 항목을 1번째로)",
+   "ok": true,
+   "detail": "['메이지진구 외원·아오야마 가로수길', '긴자 스시 런치', '도쿄 국립신미술관 또는 긴자 백화점', '유라쿠초 이자카야 골목'] -> ['도쿄 국립신미술관 또는 긴자 백화점', '메이지진구 외원·아오야마 가로수길', '긴자 스시 런치', '유라쿠초 이자카야 골목']"
+  },
+  {
+   "name": "체크리스트 3개 체크 → 진행률 표시",
+   "ok": true,
+   "detail": "준비 완료 3 / 17 · 18%"
+  },
+  {
+   "name": "체크 상태 localStorage 저장(3개 항목)",
+   "ok": true,
+   "detail": "[{'key': 'harutrip.checklist.v1:tokyo:4:couple:food', 'value': '{\"여권·신분증\":true,\"항공권·탑승권(모바일)\":true,\"결제 카드 2장·현지 화폐\":true}'}]"
+  },
+  {
+   "name": "새로고침 후 편집 일정 복원(항목·순서 일치)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "새로고침 후 경비 동일",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "새로고침 후 체크리스트 체크 상태 유지(3개)",
+   "ok": true,
+   "detail": "3"
+  },
+  {
+   "name": "공유 버튼: 클립보드에 현재 공유 URL 복사",
+   "ok": true,
+   "detail": "clip=http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p url=http://127.0.0.1:37351/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p"
+  },
+  {
+   "name": "공유 완료 토스트 표시",
+   "ok": true,
+   "detail": "공유 링크를 복사했어요. 붙여넣기만 하면 같은 일정이 열려요"
+  },
+  {
+   "name": "새 브라우저(다른 기기 가정)에서 공유 URL 열어 같은 편집 일정 복원",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "공유 URL 복원 시 요약·경비 동일",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "짧은 URL(?dest=osaka&days=3&who=couple&style=activity) 자동 일정 생성",
+   "ok": true,
+   "detail": "{'dest': 'osaka', 'days': 3, 'who': 'couple', 'style': 'activity', 'budget': 1000000}"
+  },
+  {
+   "name": "인쇄/PDF 버튼 → window.print() 호출",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "인쇄 뷰: 헤더·입력폼·툴바·편집버튼 숨김, 일정 카드 표시",
+   "ok": true,
+   "detail": "{'header': 'none', 'planner': 'none', 'toolbar': 'none', 'controls': 'none', 'day': 'block', 'printHead': 'flex'}"
+  },
+  {
+   "name": "인쇄용 PDF 생성(A4)",
+   "ok": true,
+   "detail": "471143 bytes"
+  },
+  {
+   "name": "PDF 페이지 1장 이상·일정 텍스트 포함",
+   "ok": true,
+   "detail": "pages=10"
+  },
+  {
+   "name": "PDF에도 금지 표기 0건",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PWA manifest: 이름·standalone·start_url·아이콘",
+   "ok": true,
+   "detail": "{'name': 'HARU TRIP | 여행 일정 플래너', 'short': '하루트립', 'display': 'standalone', 'start': './', 'icons': 4, 'sw': 1, 'status': {'index.html': 200, 'css/style.css': 200, 'js/config.js': 200, 'js/data-cities.js': 200, 'js/planner.js': 200, 'js/app.js': 200, 'manifest.webmanifest': 200, 'sw.js': 200, 'icons"
+  },
+  {
+   "name": "서비스 워커 등록됨",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "전체 에셋 HTTP 200(13개)",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "데스크톱 콘솔·페이지 오류 없음",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "모바일 390px: 랜딩 가로 넘침 없음",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "모바일: 다낭 4일 아이동반 휴양 생성 → 4일·16항목",
+   "ok": true,
+   "detail": "16"
+  },
+  {
+   "name": "모바일 상태: dest=danang·who=kids·style=relax",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "모바일 390px: 결과 화면 가로 넘침 없음",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "모바일: 위로 이동 버튼 동작",
+   "ok": true,
+   "detail": "['미케비치 근처 쌀국수·분보', '다낭 국제공항 도착 & 호텔 이동', '호텔 체크인 & 미케비치 산책', '한강변 야경 & 해산물 저녁']"
+  },
+  {
+   "name": "모바일: 체크리스트 체크·진행률",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "모바일: 항목 직접 추가",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "모바일 390px: 편집 후에도 가로 넘침 없음",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "모바일: 인쇄/PDF 버튼 동작",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "모바일: 새로고침 후 편집 일정 복원",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "모바일: 체크리스트 상태 유지",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "금지 표기 0건(모바일 결과)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "모바일 콘솔·페이지 오류 없음",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "at": "2026-12-17 09:31:08"
+}

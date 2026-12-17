@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""HARU TRIP 단위 테스트 (QuickJS로 브라우저와 같은 JS 코어 실행)."""
+import json
+import os
+import re
+import sys
+
+import quickjs
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PASS = 0
+FAIL = 0
+FAILS = []
+
+
+def check(name, cond, detail=""):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f"[PASS] {name}")
+    else:
+        FAIL += 1
+        FAILS.append(f"{name} :: {detail}")
+        print(f"[FAIL] {name} :: {detail}")
+
+
+def boot():
+    ctx = quickjs.Context()
+    ctx.eval("globalThis.window = globalThis;")
+    for f in ["js/config.js", "js/data-cities.js", "js/planner.js"]:
+        with open(os.path.join(ROOT, f), encoding="utf-8") as fp:
+            ctx.eval(fp.read())
+    return ctx
+
+
+def js(ctx, expr):
+    return json.loads(ctx.eval("JSON.stringify(" + expr + ")"))
+
+
+def main():
+    ctx = boot()
+    data = js(ctx, "TripData.CITIES")
+    styles = js(ctx, "Object.keys(TripData.STYLES)")
+    partys = js(ctx, "Object.keys(TripData.PARTY)")
+    slots = js(ctx, "TripData.SLOTS")
+    type_labels = js(ctx, "Object.keys(TripData.TYPE_LABELS)")
+
+    # ---------- 1. data integrity ----------
+    check("도시 6곳 로드", len(data) == 6, f"got {len(data)}")
+    expected_ids = ["tokyo", "osaka", "danang", "jeju", "bangkok", "paris"]
+    check("도시 id 6종", [c["id"] for c in data] == expected_ids, str([c["id"] for c in data]))
+    data_ok = True
+    detail = ""
+    for c in data:
+        if len(c["courses"]) != 7:
+            data_ok = False; detail = f"{c['id']} courses {len(c['courses'])}"
+        cids = [x["id"] for x in c["courses"]]
+        if "arrival" not in cids or "departure" not in cids:
+            data_ok = False; detail = f"{c['id']} missing arrival/departure"
+        if len(set(cids)) != len(cids):
+            data_ok = False; detail = f"{c['id']} duplicate course id"
+        for course in c["courses"]:
+            if [it["slot"] for it in course["items"]] != slots:
+                data_ok = False; detail = f"{c['id']}/{course['id']} slots {[it['slot'] for it in course['items']]}"
+            for it in course["items"]:
+                if not it.get("name") or it.get("type") not in type_labels or it.get("cost", -1) < 0 or not it.get("note"):
+                    data_ok = False; detail = f"{c['id']}/{course['id']} bad item {it.get('name')}"
+            for s in course.get("styles", []):
+                if s not in styles:
+                    data_ok = False; detail = f"{c['id']}/{course['id']} bad style {s}"
+            for f in course.get("fits", []):
+                if f not in partys:
+                    data_ok = False; detail = f"{c['id']}/{course['id']} bad fit {f}"
+        for key in ["flightKRW", "transitPassPerDay", "airportTransfer", "dailyFood", "miscPerDay", "defaultBudget"]:
+            if not isinstance(c.get(key), (int, float)) or c[key] <= 0:
+                data_ok = False; detail = f"{c['id']} bad {key}"
+        for key in partys:
+            if not c["lodging"].get(key, 0) > 0:
+                data_ok = False; detail = f"{c['id']} bad lodging {key}"
+        if len(c.get("checklist", [])) < 5 or len(c.get("highlights", [])) < 3:
+            data_ok = False; detail = f"{c['id']} short checklist/highlights"
+    check("도시 데이터 구조 완전성(각 7코스×4타임슬롯, 필수 필드)", data_ok, detail)
+
+    # no duplicate names within a city across all courses
+    dup_ok = True
+    dup_detail = ""
+    for c in data:
+        names = [it["name"] for course in c["courses"] for it in course["items"]]
+        if len(names) != len(set(names)):
+            dup_ok = False
+            dup_detail = f"{c['id']}: {[n for n in names if names.count(n) > 1]}"
+    check("도시별 일정 항목 이름 중복 없음", dup_ok, dup_detail)
+
+    # ---------- 2. generation ----------
+    gen_ok = True
+    gen_detail = ""
+    for c in data:
+        for days in range(1, 8):
+            for who in partys:
+                for style in styles:
+                    res = js(ctx, f"TripCore.generateItinerary('{c['id']}', {days}, '{who}', '{style}')")
+                    if len(res) != days:
+                        gen_ok = False; gen_detail = f"{c['id']} d{days} len {len(res)}"
+                        break
+                    seen = set()
+                    for d in res:
+                        if [it["slot"] for it in d["items"]] != slots:
+                            gen_ok = False; gen_detail = f"{c['id']} d{days} slot order"
+                        for it in d["items"]:
+                            if it["name"] in seen:
+                                gen_ok = False; gen_detail = f"{c['id']} d{days} duplicate {it['name']}"
+                            seen.add(it["name"])
+                    if days == 7 and res[-1]["courseId"] != "departure":
+                        gen_ok = False; gen_detail = f"{c['id']} d7 last not departure"
+                    if days >= 3 and res[-1]["courseId"] != "departure":
+                        gen_ok = False; gen_detail = f"{c['id']} d{days} last not departure"
+                    if res[0]["courseId"] != "arrival":
+                        gen_ok = False; gen_detail = f"{c['id']} first not arrival"
+    check("전 조합(6도시×1~7일×4동행×4스타일=672) 일정 생성: 일수·4슬롯·중복 없음·도착/출국 배치", gen_ok, gen_detail)
+
+    a = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'couple', 'food')")
+    b = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'couple', 'food')")
+    check("일정 생성 결정적(같은 조건 → 같은 결과)", a == b)
+
+    # style influence
+    orders = {}
+    for s in styles:
+        it = js(ctx, f"TripCore.generateItinerary('tokyo', 4, 'couple', '{s}')")
+        orders[s] = [d["courseId"] for d in it]
+    check("스타일(맛집/액티비티/가성비/휴양)에 따라 도쿄 4일 동선이 달라짐", len({tuple(v) for v in orders.values()}) >= 3, str(orders))
+
+    # companion influence
+    kids = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'kids', 'activity')")
+    parents = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'parents', 'activity')")
+    check("동행 유형(아이/부모님)에 따라 일정이 달라짐", [d["courseId"] for d in kids] != [d["courseId"] for d in parents],
+          f"{[d['courseId'] for d in kids]} vs {[d['courseId'] for d in parents]}")
+
+    # days=1 arrival only
+    one = js(ctx, "TripCore.generateItinerary('jeju', 1, 'solo', 'budget')")
+    check("1일 여행은 도착 코스 1일로 생성", len(one) == 1 and one[0]["courseId"] == "arrival")
+
+    # ---------- 3. budget ----------
+    tok = next(c for c in data if c["id"] == "tokyo")
+    st = js(ctx, "TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000})")
+    bud = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000}))")
+    travelers = 2
+    nights = 3
+    sums = {"food": 0, "transit": 0, "tickets": 0, "misc": 0}
+    for day in st["itinerary"]:
+        for it in day["items"]:
+            t = it["type"]
+            cat = "food" if t == "food" else "transit" if t == "transport" else "tickets" if t in ("sight", "activity") else "misc"
+            sums[cat] += it["cost"]
+    exp = {
+        "flight": tok["flightKRW"] * travelers,
+        "lodging": tok["lodging"]["couple"] * nights,
+        "food": (sums["food"] + tok["dailyFood"] * 4) * travelers,
+        "transit": (tok["airportTransfer"] + tok["transitPassPerDay"] * 4 + sums["transit"]) * travelers,
+        "tickets": sums["tickets"] * travelers,
+        "misc": (sums["misc"] + tok["miscPerDay"] * 4) * travelers,
+    }
+    got = {c["key"]: c["amount"] for c in bud["categories"]}
+    check("도쿄 4일 커플 경비: 6개 카테고리 수동 계산 일치", got == exp, f"got {got} exp {exp}")
+    check("경비: 카테고리 합 = 총액", sum(got.values()) == bud["total"], f"{sum(got.values())} vs {bud['total']}")
+    check("경비: 1인 경비 = round(총액/2)", bud["perPerson"] == round(bud["total"] / 2))
+    check("경비: 예산 잔여 = 예산 - 1인 경비", bud["remaining"] == 1200000 - bud["perPerson"])
+    check("경비: 카테고리 6종(항공/숙소/식비/교통/입장권·액티비티/쇼핑·기타)",
+          [c["label"] for c in bud["categories"]] == ["항공", "숙소", "식비", "교통", "입장권·액티비티", "쇼핑·기타"])
+    check("경비: 1박 0일 때 숙소 0원(1일 여행)", js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'jeju', days:1, who:'solo', style:'relax', budget:600000})).categories.find(c=>c.key==='lodging').amount") == 0)
+
+    # edit math: delete a food item -> food decreases by cost*travelers
+    food_cost = None
+    for day in st["itinerary"]:
+        for it in day["items"]:
+            if it["type"] == "food" and it["cost"] > 0:
+                food_cost = it["cost"]; break
+        if food_cost: break
+    dec = js(ctx, f"""(function(){{
+        var s = TripCore.createState({{dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000}});
+        var before = TripCore.calcBudget(s).total;
+        var removed = false;
+        for (var d=0; d<s.itinerary.length && !removed; d++) {{
+          for (var i=0; i<s.itinerary[d].items.length; i++) {{
+            var it = s.itinerary[d].items[i];
+            if (it.type==='food' && it.cost=={food_cost}) {{ s.itinerary[d].items.splice(i,1); removed=true; break; }}
+          }}
+        }}
+        var after = TripCore.calcBudget(s).total;
+        return {{before: before, after: after, diff: before-after}};
+    }})()""")
+    check("항목 삭제 시 경비가 (1인 비용×인원)만큼 정확히 감소", dec["diff"] == food_cost * travelers, f"{dec} vs {food_cost * travelers}")
+
+    # paris 7 days parents
+    par = next(c for c in data if c["id"] == "paris")
+    pb = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'paris', days:7, who:'parents', style:'activity', budget:2500000}))")
+    check("파리 7일 부모님 동반: 인원 3·6박·1인 경비 계산", pb["travelers"] == 3 and pb["nights"] == 6 and pb["perPerson"] == round(pb["total"] / 3) and pb["total"] > 0, str({k: pb[k] for k in ("travelers", "nights", "total", "perPerson")}))
+
+    # ---------- 4. checklist ----------
+    cl = js(ctx, "TripCore.buildChecklist(TripCore.createState({dest:'danang', days:5, who:'kids', style:'relax', budget:800000}))")
+    labels = [c["label"] for c in cl]
+    check("체크리스트: 15개 이상·중복 없음", len(labels) >= 15 and len(labels) == len(set(labels)), f"{len(labels)}")
+    check("체크리스트: 도시 특화 항목 포함(다낭 그랩)", any("그랩" in l for l in labels))
+    check("체크리스트: 동행(아이) 항목 포함", any("아이" in l for l in labels))
+    check("체크리스트: 스타일(휴양) 항목 포함", any("수영복" in l for l in labels))
+    check("체크리스트: 4일 이상 세탁 항목 포함", any("세탁" in l for l in labels))
+    cl_key = ctx.eval("TripCore.checklistStorageKey(TripCore.createState({dest:'danang', days:5, who:'kids', style:'relax', budget:800000}))")
+    check("체크리스트 저장 키에 도시·일수·동행·스타일 포함", cl_key == "harutrip.checklist.v1:danang:5:kids:relax", cl_key)
+    cl3 = js(ctx, "TripCore.buildChecklist(TripCore.createState({dest:'tokyo', days:2, who:'solo', style:'budget', budget:1200000}))")
+    labels3 = [c["label"] for c in cl3]
+    check("체크리스트: 3일 미만은 세탁 항목 제외", not any("세탁" in l for l in labels3))
+    check("체크리스트: 혼자 동행 항목 포함", any("도난" in l for l in labels3))
+
+    # ---------- 5. URL / encode ----------
+    enc_ok = True
+    enc_detail = ""
+    for c in data:
+        q = ctx.eval(f"TripCore.buildQuery(TripCore.createState({{dest:'{c['id']}', days:4, who:'couple', style:'food', budget:1000000}}), false)")
+        if len(q) > 150 or c["id"] not in q:
+            enc_ok = False; enc_detail = q
+    check("공유 URL(기본): 도시·기간·동행·스타일·예산 파라미터, 150자 이내", enc_ok, enc_detail)
+
+    round_ok = True
+    round_detail = ""
+    for c in data:
+        s = js(ctx, f"TripCore.createState({{dest:'{c['id']}', days:5, who:'kids', style:'activity', budget:900000}})")
+        s["itinerary"][0]["items"].append({
+            "slot": "afternoon", "name": "직접 추가한 일정 🧳 \"테스트\"", "type": "other",
+            "cost": 12345, "area": "숙소 근처", "note": "메모 & 특수문자 <확인>"
+        })
+        s_json = json.dumps(s, ensure_ascii=False)
+        q = ctx.eval(f"(function(){{var s={s_json}; return TripCore.buildQuery(s, true);}})()")
+        back = js(ctx, f"TripCore.stateFromQuery('?{q}')")
+        if back is None or back["itinerary"] != s["itinerary"] or back["edited"] is not True:
+            round_ok = False
+            round_detail = f"{c['id']} mismatch"
+            break
+    check("편집한 일정 포함 URL 인코딩→복원 왕복 일치(한글·이모지·특수문자 포함, 6도시)", round_ok, round_detail)
+
+    q_def = js(ctx, "TripCore.parseQuery('?dest=paris&days=99&who=alien&style=nope&budget=abc')")
+    check("URL 파라미터 검증: 모르는 값은 기본값·일수 7 클램프", q_def["dest"] == "paris" and q_def["days"] == 7 and q_def["who"] == "couple" and q_def["style"] == "food" and q_def["budget"] == 2500000, str(q_def))
+    check("URL에 없는 도시는 null", js(ctx, "TripCore.parseQuery('?dest=atlantis')") is None)
+    check("URL 파라미터 없으면 null(첫 화면 유지)", js(ctx, "TripCore.parseQuery('')") is None)
+
+    # ---------- 6. forbidden scan ----------
+    forbidden_chars = ["\u2014", "\u2013", "\u2500\u2500"]
+    brand_re = re.compile(r"루센트|명성|LUCENT|rucent", re.I)
+    scan_files = []
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in ("evidence", "tests", "qa", "tools", ".git")]
+        for fn in files:
+            if fn.endswith((".html", ".css", ".js", ".json", ".webmanifest", ".svg", ".md")):
+                scan_files.append(os.path.join(base, fn))
+    bad = []
+    for path in scan_files:
+        text = open(path, encoding="utf-8").read()
+        for ch in forbidden_chars:
+            if ch in text:
+                bad.append((os.path.relpath(path, ROOT), repr(ch)))
+        if brand_re.search(text):
+            bad.append((os.path.relpath(path, ROOT), "brand word"))
+    check(f"금지 표기 0건 스캔({len(scan_files)}개 파일): — · – · ── · 루센트/명성/LUCENT", not bad, str(bad[:8]))
+
+    # ---------- 7. asset references ----------
+    html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    refs = re.findall(r'(?:src|href)="([^"#][^"]*)"', html)
+    missing = []
+    for ref in refs:
+        if ref.startswith(("http://", "https://", "mailto:", "data:")):
+            continue
+        target = os.path.join(ROOT, ref.split("?")[0])
+        if not os.path.exists(target):
+            missing.append(ref)
+    check("index.html 로컬 자산 참조 전부 존재", not missing, str(missing))
+    manifest = json.load(open(os.path.join(ROOT, "manifest.webmanifest"), encoding="utf-8"))
+    ic_missing = [i["src"] for i in manifest["icons"] if not os.path.exists(os.path.join(ROOT, i["src"]))]
+    check("manifest 아이콘 파일 전부 존재(192/512/maskable)", not ic_missing and manifest["display"] == "standalone" and manifest["start_url"] == "./", str(ic_missing))
+    for f in ["sw.js", "css/style.css", "js/config.js", "js/data-cities.js", "js/planner.js", "js/app.js"]:
+        if not os.path.exists(os.path.join(ROOT, f)):
+            check(f"파일 존재 {f}", False)
+    check("PWA 필수 파일(manifest.webmanifest, sw.js, index.html) 존재",
+          all(os.path.exists(os.path.join(ROOT, f)) for f in ["manifest.webmanifest", "sw.js", "index.html"]))
+
+    # ---------- 8. CONFIG links ----------
+    cfg = js(ctx, "HARU_TRIP_CONFIG")
+    check("CONFIG.links 구조: 실제 아카이브 링크·제휴 자리(null) 분리",
+          cfg["links"]["archive"].startswith("https://kangdongyoen.github.io/harupress-archive/")
+          and "flightAffiliate" in cfg["links"] and cfg["links"]["flightAffiliate"] is None
+          and cfg["links"]["travelGuide"] is None,
+          str(cfg["links"]))
+
+    print("\n=====================================")
+    print(f"PASS {PASS} / FAIL {FAIL}")
+    print("=====================================")
+    if FAILS:
+        for f in FAILS:
+            print("FAILED:", f)
+        sys.exit(1)
+    print("ALL PASS")
+
+
+if __name__ == "__main__":
+    main()
