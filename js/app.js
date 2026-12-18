@@ -206,6 +206,13 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-people-total]'), function (btn) {
       btn.setAttribute('aria-pressed', String(Number(btn.getAttribute('data-people-total')) === total));
     });
+    var city = formCity();
+    if (form.dest === 'custom') {
+      $('who-note').textContent = DATA.PARTY[form.who].label + ' · ' + (city ? city.name : '직접 입력 도시') + ' 기준으로 일정과 경비를 계산해요';
+    } else {
+      $('who-note').textContent = DATA.PARTY[form.who].label + ' · ' + peopleText(form.adults, form.children) + ' 기준으로 숙소와 식비를 계산해요';
+    }
+    updateHero();
   }
 
   function syncFormUI() {
@@ -831,6 +838,7 @@
         renderBudgetPresets();
       }
       $('who-note').textContent = DATA.PARTY[form.who].label + ' · ' + (form.customName.trim() || '직접 입력 도시') + ' 기준으로 일정과 경비를 계산해요';
+      updateHero();
     });
     $('custom-region').addEventListener('change', function (e) {
       form.customRegion = e.target.value;
@@ -842,6 +850,7 @@
       }
       syncCustomPanel();
       renderBudgetPresets();
+      updateHero();
     });
     $('days-group').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-days]');

@@ -1,5 +1,5 @@
 {
- "base_url": "http://127.0.0.1:34875/",
+ "base_url": "http://127.0.0.1:46705/",
  "live": false,
  "total": 93,
  "passed": 93,
@@ -98,7 +98,7 @@
   {
    "name": "URL 파라미터 반영(?dest=tokyo&days=4... adults=2&children=0)",
    "ok": true,
-   "detail": "http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000"
+   "detail": "http://127.0.0.1:46705/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000"
   },
   {
    "name": "여행 도구 박스 4종(시차·통화·플러그·교통앱) 표시",
@@ -228,7 +228,7 @@
   {
    "name": "공유 버튼: 클립보드에 현재 공유 URL 복사",
    "ok": true,
-   "detail": "clip=http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre url=http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre"
+   "detail": "clip=http://127.0.0.1:46705/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre url=http://127.0.0.1:46705/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre"
   },
   {
    "name": "공유 완료 토스트 표시",
@@ -288,7 +288,7 @@
   {
    "name": "URL에 adults=3&children=1&dest=fukuoka 반영",
    "ok": true,
-   "detail": "http://127.0.0.1:34875/?dest=fukuoka&days=3&who=couple&style=food&adults=3&children=1&budget=1000000"
+   "detail": "http://127.0.0.1:46705/?dest=fukuoka&days=3&who=couple&style=food&adults=3&children=1&budget=1000000"
   },
   {
    "name": "후쿠오카 항목 지도 링크=Google Maps(후쿠오카 검색어 포함)",
@@ -333,7 +333,7 @@
   {
    "name": "직접 입력 URL: dest=custom·city=칭다오·region=near 포함",
    "ok": true,
-   "detail": "http://127.0.0.1:34875/?dest=custom&days=3&who=couple&style=food&adults=2&children=0&budget=1000000&city=%EC%B9%AD%EB%8B%A4%EC%98%A4&region=near"
+   "detail": "http://127.0.0.1:46705/?dest=custom&days=3&who=couple&style=food&adults=2&children=0&budget=1000000&city=%EC%B9%AD%EB%8B%A4%EC%98%A4&region=near"
   },
   {
    "name": "직접 입력 도시 지도 링크에 도시명 포함",
@@ -471,5 +471,5 @@
    "detail": "[]"
   }
  ],
- "at": "2026-12-19 08:16:40"
+ "at": "2026-12-19 08:21:35"
 }
