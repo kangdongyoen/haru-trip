@@ -120,13 +120,15 @@ def main():
         page.screenshot(path=os.path.join(EVID, "01_desktop_landing.png"))
 
         # 2. CTA cards
-        rec("전환 카드 1: 항공·숙소 최저가 확인", "항공·숙소 최저가 확인" in text_of(page, "#flight-card"))
-        rec("전환 카드 2: 여행 체크리스트 & 해외여행 AI 프롬프트 가이드북", "여행 체크리스트" in text_of(page, "#guide-card") and "AI 프롬프트 가이드북" in text_of(page, "#guide-card"))
-        pending = page.locator("#flight-card button[disabled]")
-        rec("준비 중 제휴 링크는 가짜 링크 없이 비활성 버튼으로 안내", pending.count() == 1 and "준비 중" in pending.inner_text())
-        rec("항공 카드에 가짜 외부 링크 없음", page.locator("#flight-card a").count() == 0)
-        arch = page.locator("#guide-card a[href='https://kangdongyoen.github.io/harupress-archive/']")
-        rec("가이드북 카드: 실제 HARU PRESS 아카이브 링크 연결", arch.count() == 1)
+        rec("전환 카드 1: 여행 준비 AI 프롬프트", "여행 준비도 AI 프롬프트로 빠르게" in text_of(page, "#archive-card"))
+        rec("전환 카드 2: 여행 전후 반복 업무 자동화", "여행 전후 반복 업무는 자동화로" in text_of(page, "#kmong-card"))
+        rec("전환 카드에 비활성 '준비 중' 버튼 없음", page.locator("#cta-grid button[disabled]").count() == 0 and "준비 중" not in text_of(page, "#cta-grid"))
+        arch = page.locator("#archive-card a[href='https://kangdongyoen.github.io/harupress-archive/']")
+        free = page.locator("#archive-card a[href='https://3948226864941.gumroad.com/l/ai-starter-kit-free-kr']")
+        kmong = page.locator("#kmong-card a[href='https://kmong.com/gig/931224']")
+        kit = page.locator("#kmong-card a[href='https://3948226864941.gumroad.com/l/ai-solopreneur-kit']")
+        rec("아카이브 카드: HARU PRESS 아카이브·무료 키트 실제 링크 연결", arch.count() == 1 and free.count() == 1)
+        rec("크몽 카드: 크몽 5호·AI 자동화 키트 실제 링크 연결", kmong.count() == 1 and kit.count() == 1)
         page.locator("#cta").scroll_into_view_if_needed()
         page.screenshot(path=os.path.join(EVID, "02_desktop_cta.png"))
 

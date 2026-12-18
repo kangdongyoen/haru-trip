@@ -282,10 +282,11 @@ def main():
 
     # ---------- 8. CONFIG links ----------
     cfg = js(ctx, "HARU_TRIP_CONFIG")
-    check("CONFIG.links 구조: 실제 아카이브 링크·제휴 자리(null) 분리",
+    check("CONFIG.links: 실제 라이브 링크 4개(아카이브·무료 키트·크몽 5호·AI 키트) 모두 연결",
           cfg["links"]["archive"].startswith("https://kangdongyoen.github.io/harupress-archive/")
-          and "flightAffiliate" in cfg["links"] and cfg["links"]["flightAffiliate"] is None
-          and cfg["links"]["travelGuide"] is None,
+          and cfg["links"]["freeKit"] == "https://3948226864941.gumroad.com/l/ai-starter-kit-free-kr"
+          and cfg["links"]["kmong5"] == "https://kmong.com/gig/931224"
+          and cfg["links"]["automationKit"] == "https://3948226864941.gumroad.com/l/ai-solopreneur-kit",
           str(cfg["links"]))
 
     print("\n=====================================")

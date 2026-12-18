@@ -144,50 +144,25 @@
 
   function renderCta() {
     var L = CONFIG.links || {};
-    var flightBtns = [];
-    if (L.flightAffiliate) {
-      flightBtns.push('<a class="btn btn-primary" href="' + esc(L.flightAffiliate) + '" target="_blank" rel="noopener sponsored">항공권 최저가 보기</a>');
-    }
-    if (L.hotelAffiliate) {
-      flightBtns.push('<a class="btn btn-soft" href="' + esc(L.hotelAffiliate) + '" target="_blank" rel="noopener sponsored">숙소 최저가 보기</a>');
-    }
-    if (L.tourAffiliate) {
-      flightBtns.push('<a class="btn btn-soft" href="' + esc(L.tourAffiliate) + '" target="_blank" rel="noopener sponsored">투어·입장권 보기</a>');
-    }
-    var flightStatus;
-    if (flightBtns.length) {
-      flightStatus = flightBtns.join('');
-    } else {
-      flightStatus = '<button type="button" class="btn btn-soft" disabled aria-disabled="true">제휴 링크 준비 중</button><span class="badge badge-soon">준비 중</span>';
-    }
-
-    var guideBtns = [];
-    if (L.travelGuide) {
-      guideBtns.push('<a class="btn btn-primary" href="' + esc(L.travelGuide) + '" target="_blank" rel="noopener">가이드북 보기</a>');
-    } else {
-      guideBtns.push('<button type="button" class="btn btn-soft" disabled aria-disabled="true">가이드북 준비 중</button>');
-    }
-    if (L.archive) {
-      guideBtns.push('<a class="btn btn-soft" href="' + esc(L.archive) + '" target="_blank" rel="noopener">무료 AI 프롬프트 아카이브 보기</a>');
-    }
-    if (L.freeKit) {
-      guideBtns.push('<a class="btn btn-soft" href="' + esc(L.freeKit) + '" target="_blank" rel="noopener">무료 AI 맛보기 키트 ($0)</a>');
-    }
+    var archiveBtn = L.archive ? '<a class="btn btn-soft" href="' + esc(L.archive) + '" target="_blank" rel="noopener">무료 AI 프롬프트 아카이브 보기</a>' : '';
+    var freeKitBtn = L.freeKit ? '<a class="btn btn-soft" href="' + esc(L.freeKit) + '" target="_blank" rel="noopener">무료 맛보기 키트 받기 ($0)</a>' : '';
+    var kmongBtn = L.kmong5 ? '<a class="btn btn-primary" href="' + esc(L.kmong5) + '" target="_blank" rel="noopener">크몽 5호 보기 (199,000원~)</a>' : '';
+    var kitBtn = L.automationKit ? '<a class="btn btn-soft" href="' + esc(L.automationKit) + '" target="_blank" rel="noopener">AI Solopreneur Kit ($29)</a>' : '';
 
     $('cta-grid').innerHTML =
-      '<article class="cta-card cta-dark" id="flight-card">' +
-        '<p class="cta-eyebrow">FLIGHT &amp; STAY</p>' +
-        '<h3>항공·숙소 최저가 확인</h3>' +
-        '<p>제휴 링크가 연결되면 이 자리에서 항공권과 숙소 최저가를 바로 비교할 수 있어요. 지금은 이용 중인 예약 사이트에서 날짜를 넣어 직접 비교해 보세요.</p>' +
-        '<div class="cta-actions">' + flightStatus + '</div>' +
-        '<p class="cta-note">' + (flightBtns.length ? '제휴 링크를 통해 예약하면 일정액의 수수료를 받을 수 있어요.' : '가짜 링크 없이, 연결된 제휴 파트너가 생기면 바로 열립니다.') + '</p>' +
+      '<article class="cta-card cta-dark" id="archive-card">' +
+        '<p class="cta-eyebrow">FREE AI PROMPTS</p>' +
+        '<h3>여행 준비도 AI 프롬프트로 빠르게</h3>' +
+        '<p>여행 일정 초안, 항공·숙소 비교표, 짐 싸기 목록까지. ChatGPT·Claude·Gemini에 붙여넣어 바로 쓰는 AI 프롬프트 50개가 무료입니다. 로그인 없이 검색하고 1클릭으로 복사하세요.</p>' +
+        '<div class="cta-actions">' + archiveBtn + freeKitBtn + '</div>' +
+        '<p class="cta-note">한국어 30 · English 20 · 무료 · 로그인 없음 · HARU PRESS</p>' +
       '</article>' +
-      '<article class="cta-card" id="guide-card">' +
-        '<p class="cta-eyebrow">TRAVEL GUIDEBOOK</p>' +
-        '<h3>여행 체크리스트 &amp; 해외여행 AI 프롬프트 가이드북</h3>' +
-        '<p>해외여행 준비에 바로 쓰는 AI 프롬프트와 짐 싸기 체크리스트를 담은 가이드북을 준비하고 있어요. 그동안 HARU PRESS 무료 AI 프롬프트 아카이브와 무료 맛보기 키트를 먼저 이용해 보세요.</p>' +
-        '<div class="cta-actions">' + guideBtns.join('') + '</div>' +
-        '<p class="cta-note">가이드북이 공개되면 이 카드에 《여행 체크리스트 &amp; 해외여행 AI 프롬프트 가이드북》 구매 버튼이 자동으로 연결됩니다.</p>' +
+      '<article class="cta-card" id="kmong-card">' +
+        '<p class="cta-eyebrow">AI AUTOMATION</p>' +
+        '<h3>여행 전후 반복 업무는 자동화로</h3>' +
+        '<p>여행 준비가 끝난 뒤 사업 쪽 문의 접수·견적·정산·리뷰 답변 같은 반복 업무까지 줄이고 싶다면, 구글시트와 앱스크립트로 2일 만에 세팅해 드립니다.</p>' +
+        '<div class="cta-actions">' + kmongBtn + kitBtn + '</div>' +
+        '<p class="cta-note">크몽 5호 #931224 · 구글시트 + 앱스크립트 · STANDARD 199,000원부터 · 영문 키트 Gumroad $29</p>' +
       '</article>';
   }
 

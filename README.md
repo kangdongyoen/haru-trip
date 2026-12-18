@@ -21,7 +21,7 @@
 7. **공유 URL**: `?dest=tokyo&days=4&who=couple&style=food&budget=1200000`
    - 편집한 일정은 `&p=`에 압축 인코딩되어 다른 기기에서 열어도 그대로 복원됩니다.
 8. **인쇄 / PDF 저장**: `@media print` 전용 깔끔한 A4 레이아웃, 버튼은 `window.print()` 호출
-9. **수익 전환 카드**: `js/config.js`의 `CONFIG.links`에 제휴·가이드북 URL을 넣으면 카드가 자동으로 링크로 바뀝니다. 준비되지 않은 링크는 가짜 주소 없이 "준비 중"으로 표시합니다.
+9. **수익 전환 카드**: `js/config.js`의 `CONFIG.links`에 있는 실제 라이브 링크 4개로 연결합니다. HARU PRESS 무료 AI 프롬프트 아카이브, 무료 맛보기 키트($0), 크몽 5호 업무 자동화 세팅, Gumroad AI Solopreneur Kit($29). 비활성 "준비 중" 버튼은 없습니다.
 10. **PWA**: `manifest.webmanifest`, `sw.js`, 아이콘 192/512/maskable, apple-touch-icon
 
 ## 폴더 구조
@@ -44,11 +44,12 @@ evidence/               QA 리포트·E2E 결과 JSON·스크린샷·인쇄 PDF
 
 ## 전환 링크 바꾸기
 
-`js/config.js`의 `CONFIG.links`에서 `null` 자리에 실제 URL만 넣으면 됩니다.
+`js/config.js`의 `CONFIG.links` 한 곳만 바꾸면 두 전환 카드에 바로 반영됩니다.
 
-- `flightAffiliate`, `hotelAffiliate`, `tourAffiliate`: 제휴 링크가 있으면 항공·숙소 카드에 버튼이 열립니다.
-- `travelGuide`: 여행 가이드북 상품 URL이 생기면 가이드북 카드에 구매 버튼이 열립니다.
-- `archive`, `freeKit`: 현재 실제로 열려 있는 HARU PRESS 무료 자산 링크입니다.
+- `archive`: HARU PRESS 무료 AI 프롬프트 아카이브 (https://kangdongyoen.github.io/harupress-archive/)
+- `freeKit`: 무료 AI 맛보기 키트 ($0, https://3948226864941.gumroad.com/l/ai-starter-kit-free-kr)
+- `kmong5`: 크몽 5호 업무 자동화 세팅 (https://kmong.com/gig/931224)
+- `automationKit`: AI Solopreneur Kit ($29, https://3948226864941.gumroad.com/l/ai-solopreneur-kit)
 
 ## 테스트
 
