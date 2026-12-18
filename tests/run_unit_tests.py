@@ -46,9 +46,9 @@ def main():
     type_labels = js(ctx, "Object.keys(TripData.TYPE_LABELS)")
 
     # ---------- 1. data integrity ----------
-    check("도시 6곳 로드", len(data) == 6, f"got {len(data)}")
-    expected_ids = ["tokyo", "osaka", "danang", "jeju", "bangkok", "paris"]
-    check("도시 id 6종", [c["id"] for c in data] == expected_ids, str([c["id"] for c in data]))
+    check("도시 20곳 로드", len(data) == 20, f"got {len(data)}")
+    expected_ids = ["tokyo", "osaka", "danang", "jeju", "bangkok", "paris", "busan", "gyeongju", "gangneung", "fukuoka", "sapporo", "okinawa", "nhatrang", "bali", "singapore", "taipei", "hongkong", "london", "rome", "newyork"]
+    check("도시 id 20종", [c["id"] for c in data] == expected_ids, str([c["id"] for c in data]))
     data_ok = True
     detail = ""
     for c in data:
@@ -80,6 +80,13 @@ def main():
         if len(c.get("checklist", [])) < 5 or len(c.get("highlights", [])) < 3:
             data_ok = False; detail = f"{c['id']} short checklist/highlights"
     check("도시 데이터 구조 완전성(각 7코스×4타임슬롯, 필수 필드)", data_ok, detail)
+
+    regions = js(ctx, "TripData.REGIONS")
+    region_counts = {r: sum(1 for c in data if c.get("region") == r) for r in regions}
+    check("여행지 16곳 이상·권역 4종(한국/일본/동남아·중화권/유럽·미주)",
+          len(data) >= 16 and set(regions.keys()) == {"kr", "jp", "asia", "west"} and all(v >= 3 for v in region_counts.values()), str(region_counts))
+    info_ok = all(c.get("info", {}).get(k) for c in data for k in ("timezone", "currency", "plug", "apps"))
+    check("도시별 여행 도구 박스 정보(시차·통화·플러그·교통앱) 20곳 모두 존재", info_ok)
 
     # no duplicate names within a city across all courses
     dup_ok = True
@@ -116,7 +123,7 @@ def main():
                         gen_ok = False; gen_detail = f"{c['id']} d{days} last not departure"
                     if res[0]["courseId"] != "arrival":
                         gen_ok = False; gen_detail = f"{c['id']} first not arrival"
-    check("전 조합(6도시×1~7일×4동행×4스타일=672) 일정 생성: 일수·4슬롯·중복 없음·도착/출국 배치", gen_ok, gen_detail)
+    check(f"전 조합({len(data)}도시×1~7일×4동행×4스타일={len(data)*7*4*4}) 일정 생성: 일수·4슬롯·중복 없음·도착/출국 배치", gen_ok, gen_detail)
 
     a = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'couple', 'food')")
     b = js(ctx, "TripCore.generateItinerary('tokyo', 5, 'couple', 'food')")
@@ -195,6 +202,56 @@ def main():
     pb = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'paris', days:7, who:'parents', style:'activity', budget:2500000}))")
     check("파리 7일 부모님 동반: 인원 3·6박·1인 경비 계산", pb["travelers"] == 3 and pb["nights"] == 6 and pb["perPerson"] == round(pb["total"] / 3) and pb["total"] > 0, str({k: pb[k] for k in ("travelers", "nights", "total", "perPerson")}))
 
+    # ---------- 3b. party counts (adults/children) ----------
+    defs = js(ctx, "Object.keys(TripData.PARTY).map(function(k){return TripCore.defaultCounts(k);})")
+    check("동행 유형별 기본 인원(성인/아이): 혼자 1/0·커플 2/0·아이 2/1·부모님 3/0",
+          defs == [{"adults": 1, "children": 0}, {"adults": 2, "children": 0}, {"adults": 2, "children": 1}, {"adults": 3, "children": 0}], str(defs))
+
+    c4 = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000, adults:3, children:1}))")
+    got4 = {c["key"]: c["amount"] for c in c4["categories"]}
+    exp4 = {
+        "flight": tok["flightKRW"] * 4,
+        "lodging": tok["lodging"]["couple"] * 2 * nights,
+        "food": (sums["food"] + tok["dailyFood"] * 4) * 4,
+        "transit": (tok["airportTransfer"] + tok["transitPassPerDay"] * 4 + sums["transit"]) * 4,
+        "tickets": sums["tickets"] * 4,
+        "misc": (sums["misc"] + tok["miscPerDay"] * 4) * 4,
+    }
+    check("성인 3+아이 1(4명) 경비: 항공·식비·교통·입장권 ×4인, 숙소 2실×3박", c4["travelers"] == 4 and c4["adults"] == 3 and c4["children"] == 1 and c4["rooms"] == 2 and got4 == exp4, f"{got4} vs {exp4} rooms={c4['rooms']}")
+    check("4명 경비: 1인 경비=round(총액/4), 성인 3명 N빵=round(총액/3)", c4["perPerson"] == round(c4["total"] / 4) and c4["splitAdults"] == round(c4["total"] / 3), str({k: c4[k] for k in ("total", "perPerson", "splitAdults")}))
+
+    k4 = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'tokyo', days:3, who:'kids', style:'relax', budget:1200000, adults:2, children:2}))")
+    tok_nights2 = 2
+    check("아이 2 포함 4명: 정원 3인 기준 숙소 2실 계산", k4["travelers"] == 4 and k4["children"] == 2 and k4["rooms"] == 2 and k4["roomCapacity"] == 3 and [c for c in k4["categories"] if c["key"] == "lodging"][0]["amount"] == tok["lodging"]["kids"] * 2 * tok_nights2, str({k: k4[k] for k in ("travelers", "rooms", "roomCapacity")}))
+
+    clamp_a = js(ctx, "TripCore.createState({dest:'tokyo', days:3, who:'couple', style:'food', adults:0, children:99})")
+    clamp_b = js(ctx, "TripCore.createState({dest:'tokyo', days:3, who:'couple', style:'food', adults:99, children:5})")
+    check("인원 범위 보정: 성인 최소 1명·최대 20명, 총원 20명 초과 불가",
+          clamp_a["adults"] == 1 and clamp_a["children"] == 19 and clamp_b["adults"] == 20 and clamp_b["children"] == 0, str([clamp_a["adults"], clamp_a["children"], clamp_b["adults"], clamp_b["children"]]))
+
+    people_q = js(ctx, "TripCore.parseQuery('?dest=tokyo&who=kids&people=4')")
+    check("URL people 파라미터: 아이 동반 기본 아이 1 유지하며 총 4명(성인 3+아이 1)으로 계산", people_q["adults"] == 3 and people_q["children"] == 1, str(people_q))
+
+    # ---------- 3c. custom city ----------
+    cc = js(ctx, "TripCore.getCity({dest:'custom', customName:'칭다오', customRegion:'near'})")
+    check("직접 입력 도시: 이름·권역 프리셋(near)으로 기본 7코스 일정 생성", cc["name"] == "칭다오" and cc["region"] == "near" and len(cc["courses"]) == 7 and cc["flightKRW"] > 0, str(cc.get("name")))
+    cst = js(ctx, "TripCore.createState({dest:'custom', customName:'칭다오', customRegion:'near', days:3, who:'couple', style:'food', budget:1000000, adults:3, children:1})")
+    cb = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'custom', customName:'칭다오', customRegion:'near', days:3, who:'couple', style:'food', budget:1000000, adults:3, children:1}))")
+    near_flight = js(ctx, "TripData.CUSTOM_REGIONS.near.flightKRW")
+    check("직접 입력 도시 경비: 근거리 프리셋 항공 단가 ×4인 반영", len(cst["itinerary"]) == 3 and cb["travelers"] == 4 and [c for c in cb["categories"] if c["key"] == "flight"][0]["amount"] == near_flight * 4, str(cb.get("total")))
+    cq = ctx.eval("TripCore.buildQuery(TripCore.createState({dest:'custom', customName:'칭다오', customRegion:'near', days:3, who:'couple', style:'food', budget:1000000, adults:3, children:1}), false)")
+    cback = js(ctx, f"TripCore.stateFromQuery('?{cq}')")
+    check("직접 입력 도시 URL 왕복: 도시명·권역·성인/아이 복원", cback is not None and cback["dest"] == "custom" and cback["customName"] == "칭다오" and cback["customRegion"] == "near" and cback["adults"] == 3 and cback["children"] == 1, cq)
+    check("직접 입력 도시명 없이 dest=custom URL이면 null", js(ctx, "TripCore.parseQuery('?dest=custom&region=near')") is None)
+    far_b = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'custom', customName:'시드니', customRegion:'far', days:4, who:'couple', style:'relax', budget:4500000, adults:2, children:2}))")
+    near_b = js(ctx, "TripCore.calcBudget(TripCore.createState({dest:'custom', customName:'시드니', customRegion:'far', days:4, who:'couple', style:'relax', budget:4500000, adults:2, children:0}))")
+    check("직접 입력 도시: 장거리 프리셋이 인원·숙박에 따라 경비 증가", far_b["total"] > near_b["total"] and far_b["rooms"] == 2, str({k: far_b[k] for k in ("total", "rooms")}))
+
+    # URL adults/children roundtrip
+    aq = ctx.eval("TripCore.buildQuery(TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000, adults:3, children:1}), false)")
+    aback = js(ctx, f"TripCore.stateFromQuery('?{aq}')")
+    check("URL adults/children 파라미터 포함·왕복 복원", "adults=3" in aq and "children=1" in aq and aback["adults"] == 3 and aback["children"] == 1, aq)
+
     # ---------- 4. checklist ----------
     cl = js(ctx, "TripCore.buildChecklist(TripCore.createState({dest:'danang', days:5, who:'kids', style:'relax', budget:800000}))")
     labels = [c["label"] for c in cl]
@@ -209,6 +266,11 @@ def main():
     labels3 = [c["label"] for c in cl3]
     check("체크리스트: 3일 미만은 세탁 항목 제외", not any("세탁" in l for l in labels3))
     check("체크리스트: 혼자 동행 항목 포함", any("도난" in l for l in labels3))
+    clf = js(ctx, "TripCore.buildChecklist(TripCore.createState({dest:'tokyo', days:3, who:'couple', style:'food', budget:1200000}))")
+    lf = [c["label"] for c in clf]
+    check("체크리스트: 소화제 중복 제거(상비약 1개 + 물티슈·손소독제)", sum(1 for l in lf if "소화제" in l) == 1 and "물티슈·손소독제" in lf and "소화제·물티슈" not in lf, str([l for l in lf if "소화제" in l or "물티슈" in l]))
+    clk0 = js(ctx, "TripCore.buildChecklist(TripCore.createState({dest:'tokyo', days:3, who:'kids', style:'relax', budget:1200000, adults:2, children:0}))")
+    check("아이 0명으로 바꾸면 아이 전용 짐 항목 제외", not any("아이" in c["label"] for c in clk0))
 
     # ---------- 5. URL / encode ----------
     enc_ok = True

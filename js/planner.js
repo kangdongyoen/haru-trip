@@ -38,12 +38,57 @@
     return Math.min(max, Math.max(min, n));
   }
 
-  function getCity(dest) {
+  var MAX_PEOPLE = 20;
+  var ROOM_CAPACITY = { solo: 1, couple: 2, kids: 3, parents: 3 };
+
+  function getCity(dest, opts) {
+    if (dest && typeof dest === 'object') { opts = dest; dest = opts.dest; }
+    if (dest === 'custom') {
+      if (!data.buildCustomCity) { return null; }
+      return data.buildCustomCity((opts && opts.customName) || '', (opts && opts.customRegion) || 'near');
+    }
     return CITIES_BY_ID[dest] || null;
   }
 
   function partySize(who) {
     return (PARTY[who] && PARTY[who].size) || 1;
+  }
+
+  function defaultCounts(who) {
+    var p = PARTY[who] || PARTY.couple;
+    if (p.adults != null) { return { adults: p.adults, children: p.children || 0 }; }
+    return { adults: p.size || 1, children: 0 };
+  }
+
+  function normalizeCounts(opts, who) {
+    opts = opts || {};
+    var def = defaultCounts(who);
+    var hasA = opts.adults != null && opts.adults !== '';
+    var hasC = opts.children != null && opts.children !== '';
+    var adults;
+    var children;
+    if (!hasA && !hasC && opts.people != null && opts.people !== '') {
+      var total = Math.round(clamp(opts.people, 1, MAX_PEOPLE));
+      children = Math.min(def.children, Math.max(0, total - 1));
+      adults = total - children;
+    } else {
+      adults = hasA ? Math.round(clamp(opts.adults, 1, MAX_PEOPLE)) : def.adults;
+      children = hasC ? Math.round(clamp(opts.children, 0, MAX_PEOPLE)) : def.children;
+    }
+    if (adults + children > MAX_PEOPLE) { children = Math.max(0, MAX_PEOPLE - adults); }
+    return { adults: adults, children: children };
+  }
+
+  function partyCounts(state) {
+    var def = defaultCounts(state && state.who);
+    var adults = state && state.adults != null ? Math.round(Number(state.adults)) : def.adults;
+    var children = state && state.children != null ? Math.round(Number(state.children)) : def.children;
+    if (!isFinite(adults) || adults < 1) { adults = def.adults; }
+    if (!isFinite(children) || children < 0) { children = 0; }
+    adults = clamp(adults, 1, MAX_PEOPLE);
+    children = clamp(children, 0, MAX_PEOPLE);
+    if (adults + children > MAX_PEOPLE) { children = Math.max(0, MAX_PEOPLE - adults); }
+    return { adults: adults, children: children };
   }
 
   function scoreCourse(course, style, who) {
@@ -86,8 +131,8 @@
     };
   }
 
-  function generateItinerary(dest, days, who, style) {
-    var city = getCity(dest);
+  function generateItinerary(dest, days, who, style, custom) {
+    var city = getCity(dest, custom);
     if (!city) { return []; }
     days = clamp(days, 1, 7);
     var arrival = null;
@@ -138,20 +183,28 @@
 
   function createState(opts) {
     opts = opts || {};
-    var dest = getCity(opts.dest) ? opts.dest : 'tokyo';
+    var dest = opts.dest === 'custom' ? 'custom' : (getCity(opts.dest) ? opts.dest : 'tokyo');
+    var city = getCity(dest, opts);
+    if (!city) { dest = 'tokyo'; city = getCity('tokyo'); }
     var days = Math.round(clamp(opts.days == null ? 3 : opts.days, 1, 7));
     var who = PARTY[opts.who] ? opts.who : 'couple';
     var style = STYLES[opts.style] ? opts.style : 'food';
-    var city = getCity(dest);
+    var counts = normalizeCounts(opts, who);
     var bRaw = Number(opts.budget);
     var budget = opts.budget == null || opts.budget === '' || !isFinite(bRaw) ? city.defaultBudget : Math.max(0, Math.round(bRaw));
+    var customName = dest === 'custom' ? city.name : '';
+    var customRegion = dest === 'custom' ? (data.CUSTOM_REGIONS && data.CUSTOM_REGIONS[opts.customRegion] ? opts.customRegion : 'near') : '';
     return {
       dest: dest,
       days: days,
       who: who,
       style: style,
       budget: budget,
-      itinerary: generateItinerary(dest, days, who, style),
+      adults: counts.adults,
+      children: counts.children,
+      customName: customName,
+      customRegion: customRegion,
+      itinerary: generateItinerary(dest, days, who, style, opts),
       edited: false
     };
   }
@@ -164,9 +217,12 @@
   }
 
   function calcBudget(state) {
-    var city = getCity(state.dest);
+    var city = getCity(state);
     if (!city) { return null; }
-    var travelers = partySize(state.who);
+    var counts = partyCounts(state);
+    var travelers = counts.adults + counts.children;
+    var capacity = ROOM_CAPACITY[state.who] || 2;
+    var rooms = Math.max(1, Math.ceil(travelers / capacity));
     var days = clamp(state.days, 1, 7);
     var nights = Math.max(0, days - 1);
 
@@ -189,7 +245,7 @@
 
     var amounts = {
       flight: city.flightKRW * travelers,
-      lodging: city.lodging[state.who] * nights,
+      lodging: city.lodging[state.who] * rooms * nights,
       food: (itemFood + city.dailyFood * days) * travelers,
       transit: (city.airportTransfer + city.transitPassPerDay * days + itemTransit) * travelers,
       tickets: itemTickets * travelers,
@@ -211,14 +267,20 @@
       });
     }
     var perPerson = Math.round(total / travelers);
+    var splitAdults = Math.round(total / counts.adults);
     var budget = Math.max(0, Math.round(Number(state.budget) || 0));
     return {
       travelers: travelers,
+      adults: counts.adults,
+      children: counts.children,
+      rooms: rooms,
+      roomCapacity: capacity,
       days: days,
       nights: nights,
       categories: categories,
       total: total,
       perPerson: perPerson,
+      splitAdults: splitAdults,
       budget: budget,
       remaining: budget - perPerson,
       ratio: budget > 0 ? perPerson / budget : 0
@@ -226,7 +288,7 @@
   }
 
   function buildChecklist(state) {
-    var city = getCity(state.dest);
+    var city = getCity(state);
     var labels = [];
     function add(label) {
       if (label && labels.indexOf(label) === -1) { labels.push(label); }
@@ -245,7 +307,7 @@
     for (var i = 0; i < base.length; i++) { add(base[i]); }
     if (state.days >= 4) { add('세탁 시트 또는 빨래망'); }
     if (state.days >= 5) { add('여분 가방(쇼핑 대비)'); }
-    if (state.who === 'kids') {
+    if ((state.children == null ? (state.who === 'kids') : state.children > 0)) {
       add('아이 간식·물병');
       add('아이 상비약(해열제·밴드)');
       add('아이 여벌 옷 2벌');
@@ -257,7 +319,7 @@
     if (state.who === 'couple') { add('삼각대·셀카봉'); }
     if (state.who === 'solo') { add('도난 방지 백팩'); }
     if (state.style === 'relax') { add('수영복·슬리퍼(해변 도시)'); }
-    if (state.style === 'food') { add('소화제·물티슈'); }
+    if (state.style === 'food') { add('물티슈·손소독제'); }
     if (state.style === 'budget') { add('가계부 앱·현금 봉투'); }
     if (state.style === 'activity') { add('편한 운동화·스포츠 타월'); }
     if (city && city.checklist) {
@@ -401,13 +463,20 @@
   }
 
   function buildQuery(state, includePlan) {
+    var counts = partyCounts(state);
     var parts = [
       'dest=' + encodeURIComponent(state.dest),
       'days=' + encodeURIComponent(String(state.days)),
       'who=' + encodeURIComponent(state.who),
       'style=' + encodeURIComponent(state.style),
+      'adults=' + encodeURIComponent(String(counts.adults)),
+      'children=' + encodeURIComponent(String(counts.children)),
       'budget=' + encodeURIComponent(String(state.budget))
     ];
+    if (state.dest === 'custom') {
+      parts.push('city=' + encodeURIComponent(state.customName || ''));
+      parts.push('region=' + encodeURIComponent(state.customRegion || 'near'));
+    }
     if (includePlan) {
       parts.push('p=' + encodePlan(state.itinerary));
     }
@@ -431,16 +500,27 @@
       var val = eq === -1 ? '' : parts[i].slice(eq + 1);
       map[decodeQueryPart(key)] = decodeQueryPart(val);
     }
-    var dest = getCity(map.dest) ? map.dest : null;
+    var dest = null;
+    var customName = '';
+    var customRegion = '';
+    if (map.dest === 'custom') {
+      if (!map.city || !String(map.city).trim()) { return null; }
+      dest = 'custom';
+      customName = String(map.city).trim().slice(0, 30);
+      customRegion = data.CUSTOM_REGIONS && data.CUSTOM_REGIONS[map.region] ? map.region : 'near';
+    } else if (getCity(map.dest)) {
+      dest = map.dest;
+    }
     if (!dest) { return null; }
     var days = Math.round(clamp(map.days == null || map.days === '' ? 3 : map.days, 1, 7));
     var who = PARTY[map.who] ? map.who : 'couple';
     var style = STYLES[map.style] ? map.style : 'food';
-    var city = getCity(dest);
+    var city = getCity(dest, { customName: customName, customRegion: customRegion });
+    var counts = normalizeCounts({ adults: map.adults, children: map.children, people: map.people }, who);
     var bNum = Number(map.budget);
     var budget = map.budget == null || map.budget === '' || !isFinite(bNum) ? city.defaultBudget : Math.max(0, Math.round(bNum));
     var plan = map.p ? decodePlan(map.p) : null;
-    return { dest: dest, days: days, who: who, style: style, budget: budget, plan: plan };
+    return { dest: dest, days: days, who: who, style: style, budget: budget, adults: counts.adults, children: counts.children, customName: customName, customRegion: customRegion, plan: plan };
   }
 
   function stateFromQuery(search) {
@@ -458,6 +538,10 @@
     clamp: clamp,
     getCity: getCity,
     partySize: partySize,
+    defaultCounts: defaultCounts,
+    normalizeCounts: normalizeCounts,
+    partyCounts: partyCounts,
+    MAX_PEOPLE: MAX_PEOPLE,
     scoreCourse: scoreCourse,
     generateItinerary: generateItinerary,
     createState: createState,

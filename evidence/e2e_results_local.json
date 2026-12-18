@@ -1,8 +1,8 @@
 {
- "base_url": "http://127.0.0.1:41353/",
+ "base_url": "http://127.0.0.1:34875/",
  "live": false,
- "total": 66,
- "passed": 66,
+ "total": 93,
+ "passed": 93,
  "failed": 0,
  "results": [
   {
@@ -11,42 +11,57 @@
    "detail": ""
   },
   {
-   "name": "도시 선택 카드 6개",
+   "name": "도시 선택 카드 20개(전체 권역)",
+   "ok": true,
+   "detail": "20"
+  },
+  {
+   "name": "인기 도시 카드 20개",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "도시 프리셋 20곳(한국·일본·동남아·중화권·유럽·미주)",
+   "ok": true,
+   "detail": "['도쿄', '오사카', '다낭', '제주', '방콕', '파리', '부산', '경주', '강릉', '후쿠오카', '삿포로', '오키나와', '나트랑', '발리', '싱가포르', '타이베이', '홍콩', '런던', '로마', '뉴욕']"
+  },
+  {
+   "name": "권역 탭 6개(전체·한국·일본·동남아·중화권·유럽·미주·직접 입력)",
    "ok": true,
    "detail": "6"
   },
   {
-   "name": "인기 도시 카드 6개",
+   "name": "일본 권역 탭: 일본 도시 5곳만 표시(도쿄·오사카·후쿠오카·삿포로·오키나와)",
+   "ok": true,
+   "detail": "5"
+  },
+  {
+   "name": "전체 권역 탭 복귀: 20곳 표시",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "도시 프리셋(도쿄·오사카·다낭·제주·방콕·파리)",
-   "ok": true,
-   "detail": "['도쿄', '오사카', '다낭', '제주', '방콕', '파리']"
-  },
-  {
-   "name": "전환 카드 1: 항공·숙소 최저가 확인",
+   "name": "전환 카드 1: 여행 준비 AI 프롬프트",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "전환 카드 2: 여행 체크리스트 & 해외여행 AI 프롬프트 가이드북",
+   "name": "전환 카드 2: 여행 전후 반복 업무 자동화",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "준비 중 제휴 링크는 가짜 링크 없이 비활성 버튼으로 안내",
+   "name": "전환 카드에 비활성 '준비 중' 버튼 없음",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "항공 카드에 가짜 외부 링크 없음",
+   "name": "아카이브 카드: HARU PRESS 아카이브·무료 키트 실제 링크 연결",
    "ok": true,
    "detail": ""
   },
   {
-   "name": "가이드북 카드: 실제 HARU PRESS 아카이브 링크 연결",
+   "name": "크몽 카드: 크몽 5호·AI 자동화 키트 실제 링크 연결",
    "ok": true,
    "detail": ""
   },
@@ -76,14 +91,34 @@
    "detail": "JP도쿄 4일 일정"
   },
   {
-   "name": "상태: dest=tokyo·days=4·who=couple·style=food·budget=1200000",
+   "name": "상태: dest=tokyo·days=4·who=couple·style=food·budget=1200000·성인2·아이0",
    "ok": true,
-   "detail": "{'dest': 'tokyo', 'days': 4, 'who': 'couple', 'style': 'food', 'budget': 1200000}"
+   "detail": "{'dest': 'tokyo', 'days': 4, 'who': 'couple', 'style': 'food', 'budget': 1200000, 'adults': 2, 'children': 0}"
   },
   {
-   "name": "URL 파라미터 반영(?dest=tokyo&days=4...)",
+   "name": "URL 파라미터 반영(?dest=tokyo&days=4... adults=2&children=0)",
    "ok": true,
-   "detail": "http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000"
+   "detail": "http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000"
+  },
+  {
+   "name": "여행 도구 박스 4종(시차·통화·플러그·교통앱) 표시",
+   "ok": true,
+   "detail": "TRAVEL TOOLBOX\n도쿄 필수 정보\n🕒\n시차\n시차 없음\n💱\n통화·환율\n엔화(JPY) · 100엔 약 940원 기준\n🔌\n전압·플러그\n100V · A타입\n🚇\n교통·앱\nSuica·PASMO · 구글맵"
+  },
+  {
+   "name": "일정 항목별 지도 링크 = 항목 수(16개)",
+   "ok": true,
+   "detail": "16"
+  },
+  {
+   "name": "일차별 동선 지도 링크 4개(Google Maps multi-stop dir)",
+   "ok": true,
+   "detail": "https://www.google.com/maps/dir/?api=1&origin=%EB%8F%84%EC%BF%84%20%EA%B3%B5%ED%95%AD%20%ED%95%98%EB%84%A4%EB%8B%A4%C2%B7%EB%82%98%EB%A6%AC%"
+  },
+  {
+   "name": "일정 항목 지도 링크(해외=Google Maps 검색 URL)",
+   "ok": true,
+   "detail": ""
   },
   {
    "name": "금지 표기 0건(데스크톱 결과)",
@@ -193,7 +228,7 @@
   {
    "name": "공유 버튼: 클립보드에 현재 공유 URL 복사",
    "ok": true,
-   "detail": "clip=http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p url=http://127.0.0.1:41353/?dest=tokyo&days=4&who=couple&style=food&budget=1200000&p"
+   "detail": "clip=http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre url=http://127.0.0.1:34875/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre"
   },
   {
    "name": "공유 완료 토스트 표시",
@@ -216,6 +251,106 @@
    "detail": "{'dest': 'osaka', 'days': 3, 'who': 'couple', 'style': 'activity', 'budget': 1000000}"
   },
   {
+   "name": "짧은 URL에 인원수 없으면 동행 유형 기본값(성인 2·아이 0)",
+   "ok": true,
+   "detail": "[2, 0]"
+  },
+  {
+   "name": "인원 직접 선택 UI: 성인 3명+아이 1명 → 총 4명 표시",
+   "ok": true,
+   "detail": "총 4명"
+  },
+  {
+   "name": "인원 프리셋 4명 클릭 → 총 4명 유지",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "새 도시 후쿠오카 선택·생성(성인 3+아이 1)",
+   "ok": true,
+   "detail": "{'dest': 'fukuoka', 'adults': 3, 'children': 1}"
+  },
+  {
+   "name": "4명 경비: 항공 280,000×4·숙소 2실(105,000×2×2박)·1인 경비=총액/4",
+   "ok": true,
+   "detail": "{'travelers': 4, 'rooms': 2, 'total': 2268000, 'perPerson': 567000}"
+  },
+  {
+   "name": "경비 카드 문구: 4인 합계·숙소 2실·성인 3명 N빵 1인당",
+   "ok": true,
+   "detail": "성인 3명이 N빵하면 1인당\n756,000원"
+  },
+  {
+   "name": "요약 문구: 성인 3명 + 아이 1명 (총 4명)",
+   "ok": true,
+   "detail": "커플·친구 · 성인 3명 + 아이 1명 (총 4명)\n🍜 맛집 중심\n💰 1인 예산 1,000,000원\n2박 3일"
+  },
+  {
+   "name": "URL에 adults=3&children=1&dest=fukuoka 반영",
+   "ok": true,
+   "detail": "http://127.0.0.1:34875/?dest=fukuoka&days=3&who=couple&style=food&adults=3&children=1&budget=1000000"
+  },
+  {
+   "name": "후쿠오카 항목 지도 링크=Google Maps(후쿠오카 검색어 포함)",
+   "ok": true,
+   "detail": "https://www.google.com/maps/search/?api=1&query=%ED%9B%84%EC%BF%A0%EC%98%A4%EC%B9%B4%20%EA%B3%B5%ED%95%AD%20%ED%9B%84%EC"
+  },
+  {
+   "name": "항목 메모 입력 후 새로고침해도 자동 저장 복원",
+   "ok": true,
+   "detail": "예약번호 FUK-1234"
+  },
+  {
+   "name": "새로고침 후 인원(성인 3+아이 1) URL 복원",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "카톡 요약 복사: DAY별 동선·총 경비·1인 경비·N빵 금액·링크 포함",
+   "ok": true,
+   "detail": "✈️ HARU TRIP | 후쿠오카 3일 (성인 3명 + 아이 1명 총 4명)\n🍜 맛집 중심 · 1인 예산 1,000,000원\n\nDAY 1 · 도착 & 하카타\n  후쿠오카공항 도착 & 하카타로 이동 → 하카타 라멘 첫 끼 → 호텔 체크인 & 캐널시티 구경 → 나카스 야타이 포장마차 저녁\nDAY 2 · 텐진 & 오호리공원\n"
+  },
+  {
+   "name": "카톡 요약 토스트 표시",
+   "ok": true,
+   "detail": "카톡 요약을 복사했어요. 카톡방에 그대로 붙여넣으세요"
+  },
+  {
+   "name": "직접 입력 탭: 도시 입력 패널 표시",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "직접 입력 도시 칭다오: 일정 3일 생성·도시명 표시",
+   "ok": true,
+   "detail": "{'dest': 'custom', 'customName': '칭다오', 'customRegion': 'near'}"
+  },
+  {
+   "name": "직접 입력 도시 경비: 근거리 프리셋 항공 520,000×2인 반영",
+   "ok": true,
+   "detail": "1617600"
+  },
+  {
+   "name": "직접 입력 URL: dest=custom·city=칭다오·region=near 포함",
+   "ok": true,
+   "detail": "http://127.0.0.1:34875/?dest=custom&days=3&who=couple&style=food&adults=2&children=0&budget=1000000&city=%EC%B9%AD%EB%8B%A4%EC%98%A4&region=near"
+  },
+  {
+   "name": "직접 입력 도시 지도 링크에 도시명 포함",
+   "ok": true,
+   "detail": "https://www.google.com/maps/search/?api=1&query=%EC%B9%AD%EB%8B%A4%EC%98%A4%20%EA%B3%B5%ED%95%AD%20%EC%B9%AD%EB%8B%A4%EC"
+  },
+  {
+   "name": "국내 도시(제주) 항목 지도 링크=네이버지도 검색",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "국내 도시 일차 동선은 Google Maps multi-stop",
+   "ok": true,
+   "detail": ""
+  },
+  {
    "name": "인쇄/PDF 버튼 → window.print() 호출",
    "ok": true,
    "detail": "1"
@@ -228,12 +363,12 @@
   {
    "name": "인쇄 뷰: 일정 항목 본문이 가로로 넓게 배치(레이아웃 찌그러짐 없음)",
    "ok": true,
-   "detail": "{'item': 762.6875, 'body': 635.03125, 'slot': 40, 'costRight': 769, 'itemRight': 778}"
+   "detail": "{'item': 762.6875, 'body': 637.046875, 'slot': 40, 'costRight': 769, 'itemRight': 778}"
   },
   {
    "name": "인쇄용 PDF 생성(A4)",
    "ok": true,
-   "detail": "455506 bytes"
+   "detail": "531225 bytes"
   },
   {
    "name": "PDF 페이지 1장 이상·일정 텍스트 포함",
@@ -336,5 +471,5 @@
    "detail": "[]"
   }
  ],
- "at": "2026-12-17 09:35:29"
+ "at": "2026-12-19 08:16:40"
 }

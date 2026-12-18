@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>HARU TRIP | 10초 만에 끝내는 여행 일정 플래너</title>
-  <meta name="description" content="도시와 기간, 동행, 스타일만 고르면 일자별 오전·점심·오후·저녁 동선과 예상 경비, 짐 싸기 체크리스트를 10초 만에 자동으로 짜주는 무료 여행 일정 플래너입니다.">
-  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="국내·일본·동남아·중화권·유럽·미주 20개 도시와 직접 입력 도시까지. 도시와 기간, 동행 인원, 스타일만 고르면 일자별 동선과 예상 경비, 짐 싸기 체크리스트, 지도 동선을 10초 만에 자동으로 짜주는 무료 여행 일정 플래너입니다.">
+  <meta name="theme-color" content="#0e1116">
   <meta property="og:title" content="HARU TRIP | 10초 만에 끝내는 여행 일정 플래너">
-  <meta property="og:description" content="도쿄·오사카·다낭·제주·방콕·파리 일자별 동선, 경비 합산, 체크리스트를 로그인 없이 무료로. 공유·인쇄·PDF 저장까지.">
+  <meta property="og:description" content="도쿄·오사카·후쿠오카·삿포로·오키나와·다낭·발리·싱가포르·타이베이·홍콩·런던·로마·뉴욕·제주·부산·경주·강릉 등 20개 도시, 목록에 없으면 직접 입력까지. 경비 합산·지도 동선·카톡 요약까지 무료로.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kangdongyoen.github.io/haru-trip/">
   <link rel="canonical" href="https://kangdongyoen.github.io/haru-trip/">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=1.0.2">
+  <link rel="stylesheet" href="css/style.css?v=1.1.0">
 </head>
 <body>
   <a class="skip-link" href="#planner">일정 짜기로 바로 가기</a>
@@ -40,31 +40,48 @@
 
   <main id="top">
     <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="hero-inner">
         <p class="eyebrow">HARU TRIP · 무료 여행 일정 플래너</p>
         <h1>여행 계획, <span class="hl">10초</span>면<br>끝나요.</h1>
-        <p class="hero-sub">도시와 기간, 동행, 스타일만 고르면 <strong>일자별 오전·점심·오후·저녁 동선</strong>과 <strong>예상 경비</strong>, <strong>짐 싸기 체크리스트</strong>까지 한 번에 만들어 드려요. 로그인도 회원가입도 필요 없어요.</p>
+        <p class="hero-sub">도시와 기간, 동행 인원, 스타일만 고르면 <strong>일자별 오전·점심·오후·저녁 동선</strong>과 <strong>예상 경비</strong>, <strong>짐 싸기 체크리스트</strong>, <strong>지도 동선</strong>까지 한 번에. 20개 도시에 없는 곳도 직접 입력하면 바로 짜드려요.</p>
         <ul class="hero-chips" aria-label="주요 특징">
+          <li>20개 도시 + 직접 입력</li>
+          <li>성인·아이 인원 직접 선택</li>
+          <li>지도 동선·카톡 요약</li>
           <li>로그인 없이 무료</li>
-          <li>일정 직접 수정</li>
-          <li>공유 링크·인쇄·PDF</li>
-          <li>모바일 홈 화면 추가</li>
         </ul>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#planner">내 여행 일정 만들기</a>
-          <a class="btn btn-ghost" href="#destinations">인기 도시 6곳 보기</a>
+          <a class="btn btn-primary" href="#planner">내 보딩패스 발권하기</a>
+          <a class="btn btn-ghost" href="#destinations">인기 여행지 20곳 보기</a>
         </div>
       </div>
       <div class="hero-visual" aria-hidden="true">
-        <div class="boarding-card">
+        <div class="boarding-card" id="hero-boarding">
           <div class="boarding-top"><span>BOARDING PASS</span><span>HARU TRIP</span></div>
-          <div class="boarding-route"><span>ICN</span><span class="route-line">✈</span><span>NRT</span></div>
-          <div class="boarding-meta"><span>도쿄 4일</span><span>커플 · 맛집</span><span>예상 1인 98만 원</span></div>
-          <div class="boarding-days">
-            <div><b>DAY 1</b><small>아사쿠사 · 스카이트리</small></div>
-            <div><b>DAY 2</b><small>하라주쿠 · 시부야</small></div>
-            <div><b>DAY 3</b><small>긴자 · 유라쿠초</small></div>
-            <div><b>DAY 4</b><small>도쿄역 · 귀국</small></div>
+          <div class="boarding-route">
+            <span class="airport-code">ICN</span>
+            <div class="route-track">
+              <svg class="route-svg" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+                <path class="route-path" d="M6 50 C 54 4, 146 4, 194 50" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <span class="route-plane" aria-hidden="true">✈</span>
+            </div>
+            <span class="airport-code" id="hero-dest-code">NRT</span>
+          </div>
+          <div class="boarding-meta">
+            <span id="hero-meta-city">도쿄 3일</span>
+            <span id="hero-meta-who">커플·친구 2명</span>
+            <span id="hero-meta-price">예상 1인 98만 원</span>
+          </div>
+          <div class="boarding-days" id="hero-days">
+            <div><b>DAY 1</b><small>도착 · 시내 적응</small></div>
+            <div><b>DAY 2</b><small>대표 명소 · 미식</small></div>
+            <div><b>DAY 3</b><small>쇼핑 · 마지막 날</small></div>
+          </div>
+          <div class="boarding-foot">
+            <span class="boarding-barcode" aria-hidden="true"></span>
+            <span>GATE 10S · SEAT HARU</span>
           </div>
         </div>
       </div>
@@ -81,9 +98,18 @@
           <div class="form-block">
             <div class="form-label-row">
               <span class="form-label" id="dest-label">여행지</span>
-              <span class="form-hint" id="dest-hint">도시를 선택하세요</span>
+              <span class="form-hint" id="dest-hint">권역을 고르거나 20개 도시 중 선택하세요</span>
             </div>
+            <div id="region-tabs" class="region-tabs" role="tablist" aria-label="여행지 권역"></div>
             <div id="dest-grid" class="dest-grid" role="radiogroup" aria-labelledby="dest-label"></div>
+            <div id="custom-panel" class="custom-panel" hidden>
+              <span class="form-label" id="custom-label">목록에 없는 도시 직접 입력</span>
+              <div class="custom-row">
+                <input id="custom-city-input" type="text" maxlength="30" placeholder="예: 칭다오, 시드니, 하노이" aria-labelledby="custom-label" autocomplete="off">
+                <select id="custom-region" aria-label="도시 권역"></select>
+              </div>
+              <p class="field-note" id="custom-note"></p>
+            </div>
           </div>
 
           <div class="form-row">
@@ -93,10 +119,35 @@
               <p class="field-note" id="days-note">1일 ~ 7일</p>
             </div>
             <div class="form-block">
-              <span class="form-label" id="who-label">동행</span>
+              <span class="form-label" id="who-label">동행 유형</span>
               <div id="who-group" class="segmented segmented-wrap" role="radiogroup" aria-labelledby="who-label"></div>
-              <p class="field-note" id="who-note">인원과 숙소 기준이 바뀌어요</p>
+              <p class="field-note" id="who-note">동행 유형을 고르면 기본 인원이 채워지고, 아래에서 직접 바꿀 수 있어요</p>
             </div>
+          </div>
+
+          <div class="form-block people-block" aria-labelledby="people-label">
+            <div class="form-label-row">
+              <span class="form-label" id="people-label">인원수 직접 선택</span>
+              <span class="people-total-pill" id="people-total">총 2명</span>
+            </div>
+            <div class="people-row" id="people-steps">
+              <div class="people-counter">
+                <span class="people-who">성인</span>
+                <button type="button" class="people-step" data-people-step="adults" data-step="-1" aria-label="성인 한 명 줄이기">−</button>
+                <input id="adults-input" class="people-input" type="number" min="1" max="20" step="1" inputmode="numeric" value="2" aria-label="성인 인원">
+                <button type="button" class="people-step" data-people-step="adults" data-step="1" aria-label="성인 한 명 늘리기">+</button>
+                <span class="people-unit">명</span>
+              </div>
+              <div class="people-counter">
+                <span class="people-who">아이</span>
+                <button type="button" class="people-step" data-people-step="children" data-step="-1" aria-label="아이 한 명 줄이기">−</button>
+                <input id="children-input" class="people-input" type="number" min="0" max="20" step="1" inputmode="numeric" value="0" aria-label="아이 인원">
+                <button type="button" class="people-step" data-people-step="children" data-step="1" aria-label="아이 한 명 늘리기">+</button>
+                <span class="people-unit">명</span>
+              </div>
+            </div>
+            <div class="people-presets" id="people-presets" role="group" aria-label="총 인원 빠른 선택"></div>
+            <p class="field-note" id="people-note">성인 2명 · 총 2명 · 숙소 2인실 기준 1실</p>
           </div>
 
           <div class="form-block">
@@ -129,6 +180,7 @@
           <div class="result-toolbar-title" id="result-title">내 여행 일정</div>
           <div class="result-toolbar-actions">
             <button type="button" class="btn btn-soft" id="share-btn">공유 링크 복사</button>
+            <button type="button" class="btn btn-kakao" id="kakao-btn">💬 카톡 요약 복사</button>
             <button type="button" class="btn btn-soft" id="print-btn">인쇄 / PDF 저장</button>
             <button type="button" class="btn btn-ghost" id="restart-btn">조건 다시 고르기</button>
           </div>
@@ -147,17 +199,17 @@
           <li class="how-card">
             <span class="how-num">01</span>
             <h3>도시와 조건 고르기</h3>
-            <p>도쿄, 오사카, 다낭, 제주, 방콕, 파리 중 목적지와 기간(1~7일), 동행, 스타일, 예산을 고릅니다.</p>
+            <p>국내·일본·동남아·중화권·유럽·미주 20개 도시 중 고르거나, 목록에 없으면 도시 이름을 직접 입력하세요. 기간(1~7일), 동행 유형, 성인·아이 인원수, 스타일, 예산까지 자유롭게.</p>
           </li>
           <li class="how-card">
             <span class="how-num">02</span>
             <h3>동선·경비·체크리스트 확인</h3>
-            <p>오전·점심·오후·저녁 타임라인이 자동으로 짜이고 경비가 합산됩니다. 항목은 드래그나 위아래 버튼으로 순서를 바꾸거나 삭제·추가할 수 있어요.</p>
+            <p>오전·점심·오후·저녁 타임라인이 자동으로 짜이고 인원수에 맞춰 숙소 객실 수와 경비가 합산됩니다. 항목별 지도 링크, 일차 동선 지도, 예약 메모 저장까지.</p>
           </li>
           <li class="how-card">
             <span class="how-num">03</span>
             <h3>공유하고 인쇄·PDF로 저장</h3>
-            <p>공유 링크를 복사해 동행에게 보내고, 인쇄 버튼으로 깔끔한 종이나 PDF로 저장하세요. 체크리스트 체크 상태는 이 브라우저에 자동 저장됩니다.</p>
+            <p>공유 링크를 복사하거나 카톡 요약을 한 번에 붙여넣어 동행에게 보내세요. 인쇄 버튼으로 깔끔한 종이나 PDF로 저장할 수 있어요.</p>
           </li>
         </ol>
       </div>
@@ -167,8 +219,8 @@
       <div class="section-inner">
         <div class="section-head">
           <p class="eyebrow">DESTINATIONS</p>
-          <h2 id="destinations-title">지금 인기 있는 여행지 6곳</h2>
-          <p class="section-sub">각 도시의 대표 명소와 2026년 공개 요금을 확인해 일정 데이터에 담았어요. 요금·운영시간은 현장 사정에 따라 달라질 수 있어요.</p>
+          <h2 id="destinations-title">지금 인기 있는 여행지 20곳</h2>
+          <p class="section-sub">한국·일본·동남아·중화권·유럽·미주 20개 도시의 대표 명소와 2026년 공개 요금을 일정 데이터에 담았어요. 요금·운영시간은 현장 사정에 따라 달라질 수 있어요.</p>
         </div>
         <div id="destination-cards" class="destination-cards"></div>
       </div>
@@ -206,11 +258,19 @@
     </div>
   </footer>
 
+  <div id="boarding-loader" class="boarding-loader" role="status" aria-live="polite" hidden>
+    <div class="loader-card">
+      <div class="loader-track"><span class="loader-plane">✈</span></div>
+      <p class="loader-title">보딩패스 발권 중...</p>
+      <p class="loader-sub">동선 · 경비 · 체크리스트 조합 중</p>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js?v=1.0.2"></script>
-  <script src="js/data-cities.js?v=1.0.2"></script>
-  <script src="js/planner.js?v=1.0.2"></script>
-  <script src="js/app.js?v=1.0.2"></script>
+  <script src="js/config.js?v=1.1.0"></script>
+  <script src="js/data-cities.js?v=1.1.0"></script>
+  <script src="js/planner.js?v=1.1.0"></script>
+  <script src="js/app.js?v=1.1.0"></script>
 </body>
 </html>

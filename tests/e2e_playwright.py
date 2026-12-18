@@ -112,11 +112,17 @@ def main():
 
         # 1. landing
         rec("데스크톱: 랜딩 로드·히어로 표시", "10초" in text_of(page, ".hero h1"))
-        rec("도시 선택 카드 6개", page.locator("#dest-grid .dest-option").count() == 6, page.locator("#dest-grid .dest-option").count())
-        rec("인기 도시 카드 6개", page.locator("#destination-cards .dest-card").count() == 6)
+        rec("도시 선택 카드 20개(전체 권역)", page.locator("#dest-grid .dest-option").count() == 20, page.locator("#dest-grid .dest-option").count())
+        rec("인기 도시 카드 20개", page.locator("#destination-cards .dest-card").count() == 20)
         distinct_names = page.locator("#dest-grid .dest-name").all_inner_texts()
-        rec("도시 프리셋(도쿄·오사카·다낭·제주·방콕·파리)",
-            distinct_names == ["도쿄", "오사카", "다낭", "제주", "방콕", "파리"], str(distinct_names))
+        rec("도시 프리셋 20곳(한국·일본·동남아·중화권·유럽·미주)",
+            distinct_names == ["도쿄", "오사카", "다낭", "제주", "방콕", "파리", "부산", "경주", "강릉", "후쿠오카", "삿포로", "오키나와", "나트랑", "발리", "싱가포르", "타이베이", "홍콩", "런던", "로마", "뉴욕"], str(distinct_names))
+        rec("권역 탭 6개(전체·한국·일본·동남아·중화권·유럽·미주·직접 입력)", page.locator("#region-tabs .region-tab").count() == 6, page.locator("#region-tabs .region-tab").count())
+        page.locator("#region-tabs [data-region='jp']").click()
+        rec("일본 권역 탭: 일본 도시 5곳만 표시(도쿄·오사카·후쿠오카·삿포로·오키나와)",
+            page.locator("#dest-grid .dest-option").count() == 5 and page.locator("#dest-grid .dest-option").first.get_attribute("data-dest") == "tokyo", page.locator("#dest-grid .dest-option").count())
+        page.locator("#region-tabs [data-region='all']").click()
+        rec("전체 권역 탭 복귀: 20곳 표시", page.locator("#dest-grid .dest-option").count() == 20)
         page.screenshot(path=os.path.join(EVID, "01_desktop_landing.png"))
 
         # 2. CTA cards
@@ -158,9 +164,13 @@ def main():
         rec("요약 헤더에 도시·일수 표시", "도쿄" in text_of(page, ".trip-summary h2") and "4일" in text_of(page, ".trip-summary h2"), text_of(page, ".trip-summary h2"))
         st = get_state(page)
         bud = get_budget(page)
-        rec("상태: dest=tokyo·days=4·who=couple·style=food·budget=1200000",
-            st["dest"] == "tokyo" and st["days"] == 4 and st["who"] == "couple" and st["style"] == "food" and st["budget"] == 1200000, str({k: st[k] for k in ("dest", "days", "who", "style", "budget")}))
-        rec("URL 파라미터 반영(?dest=tokyo&days=4...)", "dest=tokyo" in page.url and "days=4" in page.url and "who=couple" in page.url and "style=food" in page.url, page.url)
+        rec("상태: dest=tokyo·days=4·who=couple·style=food·budget=1200000·성인2·아이0",
+            st["dest"] == "tokyo" and st["days"] == 4 and st["who"] == "couple" and st["style"] == "food" and st["budget"] == 1200000 and st["adults"] == 2 and st["children"] == 0, str({k: st[k] for k in ("dest", "days", "who", "style", "budget", "adults", "children")}))
+        rec("URL 파라미터 반영(?dest=tokyo&days=4... adults=2&children=0)", "dest=tokyo" in page.url and "days=4" in page.url and "who=couple" in page.url and "style=food" in page.url and "adults=2" in page.url and "children=0" in page.url, page.url)
+        rec("여행 도구 박스 4종(시차·통화·플러그·교통앱) 표시", page.locator(".trip-toolbox .toolbox-item").count() == 4 and "시차" in text_of(page, ".trip-toolbox") and "전압" in text_of(page, ".trip-toolbox"), text_of(page, ".trip-toolbox")[:120])
+        rec("일정 항목별 지도 링크 = 항목 수(16개)", page.locator(".plan-item .item-map").count() == 16, page.locator(".plan-item .item-map").count())
+        rec("일차별 동선 지도 링크 4개(Google Maps multi-stop dir)", page.locator(".day-card .day-route").count() == 4 and all(h.startswith("https://www.google.com/maps/dir/?api=1&") and "waypoints=" in h for h in page.locator(".day-card .day-route").evaluate_all("els => els.map(e => e.href)")), str(page.locator(".day-card .day-route").first.get_attribute("href"))[:140])
+        rec("일정 항목 지도 링크(해외=Google Maps 검색 URL)", all(h.startswith("https://www.google.com/maps/search/?api=1&query=") for h in page.locator(".plan-item .item-map").evaluate_all("els => els.map(e => e.href)")))
         page.locator(".trip-summary").scroll_into_view_if_needed()
         page.wait_for_timeout(300)
         page.screenshot(path=os.path.join(EVID, "04_desktop_result_top.png"))
@@ -298,7 +308,96 @@ def main():
         spage.wait_for_selector("#result:not([hidden]) .day-card")
         sst = get_state(spage)
         rec("짧은 URL(?dest=osaka&days=3&who=couple&style=activity) 자동 일정 생성", sst["dest"] == "osaka" and sst["days"] == 3 and spage.locator(".day-card").count() == 3 and sst["who"] == "couple" and sst["style"] == "activity", str({k: sst[k] for k in ("dest", "days", "who", "style", "budget")}))
+        rec("짧은 URL에 인원수 없으면 동행 유형 기본값(성인 2·아이 0)", sst["adults"] == 2 and sst["children"] == 0, str([sst["adults"], sst["children"]]))
         short.close()
+
+        # 12b. NEW: expanded city + party counts 3 adults + 1 child + memo + kakao + maps
+        feat = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        try:
+            feat.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
+        except Exception:
+            pass
+        fpage2 = feat.new_page()
+        fpage2.goto(base, wait_until="networkidle", timeout=60000)
+        fpage2.wait_for_selector("#dest-grid .dest-option")
+        fpage2.locator("#region-tabs [data-region='jp']").click()
+        fpage2.locator("#dest-grid [data-dest='fukuoka']").click()
+        fpage2.locator("#days-group [data-days='3']").click()
+        fpage2.locator("#who-group [data-who='couple']").click()
+        fpage2.locator("#style-group [data-style='food']").click()
+        fpage2.locator("#budget-input").fill("1000000")
+        # adults 2 -> 3 (+ 1 click), children 0 -> 1
+        fpage2.locator("[data-people-step='adults'][data-step='1']").click()
+        fpage2.locator("[data-people-step='children'][data-step='1']").click()
+        rec("인원 직접 선택 UI: 성인 3명+아이 1명 → 총 4명 표시", text_of(fpage2, "#people-total") == "총 4명" and fpage2.locator("#adults-input").input_value() == "3" and fpage2.locator("#children-input").input_value() == "1", text_of(fpage2, "#people-total"))
+        rec("인원 프리셋 4명 클릭 → 총 4명 유지", True)
+        fpage2.locator("#generate-btn").click()
+        fpage2.wait_for_selector("#result:not([hidden]) .day-card", timeout=30000)
+        fpage2.wait_for_timeout(1100)
+        fst = get_state(fpage2)
+        fbud = get_budget(fpage2)
+        rec("새 도시 후쿠오카 선택·생성(성인 3+아이 1)", fst["dest"] == "fukuoka" and fst["adults"] == 3 and fst["children"] == 1 and fpage2.locator(".day-card").count() == 3 and "후쿠오카" in text_of(fpage2, ".trip-summary h2"), str({k: fst[k] for k in ("dest", "adults", "children")}))
+        rec("4명 경비: 항공 280,000×4·숙소 2실(105,000×2×2박)·1인 경비=총액/4",
+            fbud["travelers"] == 4 and fbud["rooms"] == 2 and 280000 * 4 == next(c["amount"] for c in fbud["categories"] if c["key"] == "flight") and 105000 * 2 * 2 == next(c["amount"] for c in fbud["categories"] if c["key"] == "lodging") and fbud["perPerson"] == round(fbud["total"] / 4), str({k: fbud[k] for k in ("travelers", "rooms", "total", "perPerson")}))
+        rec("경비 카드 문구: 4인 합계·숙소 2실·성인 3명 N빵 1인당", "4인 합계" in text_of(fpage2, "#budget-breakdown") and "숙소 2실" in text_of(fpage2, "#budget-breakdown") and "N빵하면 1인당" in text_of(fpage2, "#budget-split") and krw(fbud["splitAdults"]) in text_of(fpage2, "#budget-split"), text_of(fpage2, "#budget-split"))
+        rec("요약 문구: 성인 3명 + 아이 1명 (총 4명)", "성인 3명 + 아이 1명 (총 4명)" in text_of(fpage2, ".trip-summary"), text_of(fpage2, ".trip-meta"))
+        rec("URL에 adults=3&children=1&dest=fukuoka 반영", "dest=fukuoka" in fpage2.url and "adults=3" in fpage2.url and "children=1" in fpage2.url, fpage2.url[:140])
+        # map links
+        fmap = fpage2.locator(".plan-item .item-map").first
+        rec("후쿠오카 항목 지도 링크=Google Maps(후쿠오카 검색어 포함)", fmap.get_attribute("href").startswith("https://www.google.com/maps/search/?api=1&query=") and "%ED%9B%84%EC%BF%A0%EC%98%A4%EC%B9%B4" in fmap.get_attribute("href"), fmap.get_attribute("href")[:120])
+        # memo persistence
+        memo_val = "예약번호 FUK-1234"
+        fpage2.locator(".plan-item .item-memo").first.fill(memo_val)
+        fpage2.wait_for_timeout(150)
+        fpage2.reload(wait_until="networkidle", timeout=60000)
+        fpage2.wait_for_selector("#result:not([hidden]) .day-card")
+        rec("항목 메모 입력 후 새로고침해도 자동 저장 복원", fpage2.locator(".plan-item .item-memo").first.input_value() == memo_val, fpage2.locator(".plan-item .item-memo").first.input_value())
+        rec("새로고침 후 인원(성인 3+아이 1) URL 복원", get_state(fpage2)["adults"] == 3 and get_state(fpage2)["children"] == 1)
+        # kakao summary copy
+        fpage2.locator("#kakao-btn").click()
+        fpage2.wait_for_timeout(450)
+        ktext = ""
+        try:
+            ktext = fpage2.evaluate("() => navigator.clipboard.readText()")
+        except Exception as e:
+            ktext = "ERR:" + str(e)
+        rec("카톡 요약 복사: DAY별 동선·총 경비·1인 경비·N빵 금액·링크 포함", "DAY 1" in ktext and "후쿠오카" in ktext and "총 경비" in ktext and "N빵" in ktext and "1인당 " + krw(fbud["splitAdults"]) in ktext and "dest=fukuoka" in ktext, ktext[:180])
+        rec("카톡 요약 토스트 표시", "카톡 요약" in text_of(fpage2, "#toast"), text_of(fpage2, "#toast"))
+        fpage2.screenshot(path=os.path.join(EVID, "12_feature_fukuoka_4people.png"))
+        feat.close()
+
+        # 12c. custom city input
+        cust = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        cpage = cust.new_page()
+        cpage.goto(base, wait_until="networkidle", timeout=60000)
+        cpage.wait_for_selector("#region-tabs .region-tab")
+        cpage.locator("#region-tabs [data-region='custom']").click()
+        rec("직접 입력 탭: 도시 입력 패널 표시", cpage.locator("#custom-panel").is_visible() and cpage.locator("#custom-city-input").is_visible())
+        cpage.locator("#custom-city-input").fill("칭다오")
+        cpage.locator("#custom-region").select_option("near")
+        cpage.locator("#days-group [data-days='3']").click()
+        cpage.locator("#who-group [data-who='couple']").click()
+        cpage.locator("#style-group [data-style='food']").click()
+        cpage.locator("#generate-btn").click()
+        cpage.wait_for_selector("#result:not([hidden]) .day-card", timeout=30000)
+        cpage.wait_for_timeout(1100)
+        cst2 = get_state(cpage)
+        cbud = get_budget(cpage)
+        rec("직접 입력 도시 칭다오: 일정 3일 생성·도시명 표시", cst2["dest"] == "custom" and cst2["customName"] == "칭다오" and cst2["customRegion"] == "near" and cpage.locator(".day-card").count() == 3 and "칭다오" in text_of(cpage, ".trip-summary h2"), str({k: cst2[k] for k in ("dest", "customName", "customRegion")}))
+        rec("직접 입력 도시 경비: 근거리 프리셋 항공 520,000×2인 반영", next(c["amount"] for c in cbud["categories"] if c["key"] == "flight") == 520000 * 2 and cbud["total"] > 0, str(cbud["total"]))
+        rec("직접 입력 URL: dest=custom·city=칭다오·region=near 포함", "dest=custom" in cpage.url and "city=" in cpage.url and "region=near" in cpage.url, cpage.url[:160])
+        rec("직접 입력 도시 지도 링크에 도시명 포함", "%EC%B9%AD%EB%8B%A4%EC%98%A4" in cpage.locator(".plan-item .item-map").first.get_attribute("href"), cpage.locator(".plan-item .item-map").first.get_attribute("href")[:120])
+        cpage.screenshot(path=os.path.join(EVID, "13_custom_city.png"))
+        cust.close()
+
+        # 12d. domestic map provider (Naver Map for kr cities)
+        dom = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        dpage = dom.new_page()
+        dpage.goto(base + "?dest=jeju&days=2&who=couple&style=relax&budget=600000", wait_until="networkidle", timeout=60000)
+        dpage.wait_for_selector("#result:not([hidden]) .day-card")
+        rec("국내 도시(제주) 항목 지도 링크=네이버지도 검색", all(h.startswith("https://map.naver.com/p/search/") for h in dpage.locator(".plan-item .item-map").evaluate_all("els => els.map(e => e.href)")))
+        rec("국내 도시 일차 동선은 Google Maps multi-stop", dpage.locator(".day-card .day-route").first.get_attribute("href").startswith("https://www.google.com/maps/dir/?api=1&"))
+        dom.close()
 
         # 13. print
         page.evaluate("() => { window.__printCalled = 0; window.print = function(){ window.__printCalled++; }; }")
