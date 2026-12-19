@@ -39,7 +39,91 @@
   }
 
   var MAX_PEOPLE = 20;
+  var MAX_DAYS = 7;
+  var WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
   var ROOM_CAPACITY = { solo: 1, couple: 2, kids: 3, parents: 3 };
+
+  /* ---------- 날짜 범위(달력 선택) 유틸리티: UTC 기준 순수 계산 ---------- */
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function isValidDateStr(s) {
+    if (typeof s !== 'string') { return false; }
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) { return false; }
+    var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    if (y < 1970 || y > 2200 || mo < 1 || mo > 12 || d < 1 || d > 31) { return false; }
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+
+  function dateToUtcMs(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function utcMsToDateStr(ms) {
+    var dt = new Date(ms);
+    return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
+  }
+
+  function addDays(dateStr, n) {
+    if (!isValidDateStr(dateStr)) { return null; }
+    n = Math.round(Number(n) || 0);
+    return utcMsToDateStr(dateToUtcMs(dateStr) + n * 86400000);
+  }
+
+  function diffDays(fromStr, toStr) {
+    if (!isValidDateStr(fromStr) || !isValidDateStr(toStr)) { return null; }
+    return Math.round((dateToUtcMs(toStr) - dateToUtcMs(fromStr)) / 86400000);
+  }
+
+  function weekdayIndex(dateStr) {
+    if (!isValidDateStr(dateStr)) { return null; }
+    return new Date(dateToUtcMs(dateStr)).getUTCDay();
+  }
+
+  function weekdayKo(dateStr) {
+    var idx = weekdayIndex(dateStr);
+    return idx == null ? '' : WEEKDAYS_KO[idx];
+  }
+
+  function formatDotDate(dateStr) {
+    if (!isValidDateStr(dateStr)) { return ''; }
+    return dateStr.slice(0, 4) + '.' + dateStr.slice(5, 7) + '.' + dateStr.slice(8, 10) + '(' + weekdayKo(dateStr) + ')';
+  }
+
+  function formatShortDate(dateStr) {
+    if (!isValidDateStr(dateStr)) { return ''; }
+    return dateStr.slice(5, 7) + '/' + dateStr.slice(8, 10) + '(' + weekdayKo(dateStr) + ')';
+  }
+
+  function clampRangeDays(n) {
+    return clamp(n == null ? 1 : n, 1, MAX_DAYS);
+  }
+
+  /* 'YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일) · N박 M일' */
+  function rangeSummary(startDate, days) {
+    if (!isValidDateStr(startDate)) { return ''; }
+    days = clampRangeDays(days);
+    var nights = days - 1;
+    var endDate = addDays(startDate, nights);
+    return formatDotDate(startDate) + ' ~ ' + formatDotDate(endDate) + ' · ' + nights + '박 ' + days + '일';
+  }
+
+  /* Day N 헤더·카톡 요약용 짧은 날짜: '12/24(목)' */
+  function dayDateLabel(startDate, dayIndex) {
+    if (!isValidDateStr(startDate)) { return ''; }
+    var d = addDays(startDate, Math.max(0, Math.round(Number(dayIndex) || 0)));
+    return formatShortDate(d);
+  }
+
+  /* 로컬 기준 오늘 날짜 YYYY-MM-DD (now는 Date 또는 타임스탬프) */
+  function todayStr(now) {
+    var d = (now != null) ? new Date(now) : new Date();
+    if (isNaN(d.getTime())) { d = new Date(); }
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
 
   function getCity(dest, opts) {
     if (dest && typeof dest === 'object') { opts = dest; dest = opts.dest; }
@@ -134,7 +218,7 @@
   function generateItinerary(dest, days, who, style, custom) {
     var city = getCity(dest, custom);
     if (!city) { return []; }
-    days = clamp(days, 1, 7);
+    days = clamp(days, 1, MAX_DAYS);
     var arrival = null;
     var departure = null;
     var middles = [];
@@ -186,7 +270,7 @@
     var dest = opts.dest === 'custom' ? 'custom' : (getCity(opts.dest) ? opts.dest : 'tokyo');
     var city = getCity(dest, opts);
     if (!city) { dest = 'tokyo'; city = getCity('tokyo'); }
-    var days = Math.round(clamp(opts.days == null ? 3 : opts.days, 1, 7));
+    var days = Math.round(clamp(opts.days == null ? 3 : opts.days, 1, MAX_DAYS));
     var who = PARTY[opts.who] ? opts.who : 'couple';
     var style = STYLES[opts.style] ? opts.style : 'food';
     var counts = normalizeCounts(opts, who);
@@ -194,6 +278,8 @@
     var budget = opts.budget == null || opts.budget === '' || !isFinite(bRaw) ? city.defaultBudget : Math.max(0, Math.round(bRaw));
     var customName = dest === 'custom' ? city.name : '';
     var customRegion = dest === 'custom' ? (data.CUSTOM_REGIONS && data.CUSTOM_REGIONS[opts.customRegion] ? opts.customRegion : 'near') : '';
+    var startRaw = opts.startDate != null ? opts.startDate : opts.start;
+    var startDate = isValidDateStr(startRaw) ? startRaw : null;
     return {
       dest: dest,
       days: days,
@@ -204,6 +290,7 @@
       children: counts.children,
       customName: customName,
       customRegion: customRegion,
+      startDate: startDate,
       itinerary: generateItinerary(dest, days, who, style, opts),
       edited: false
     };
@@ -223,7 +310,7 @@
     var travelers = counts.adults + counts.children;
     var capacity = ROOM_CAPACITY[state.who] || 2;
     var rooms = Math.max(1, Math.ceil(travelers / capacity));
-    var days = clamp(state.days, 1, 7);
+    var days = clamp(state.days, 1, MAX_DAYS);
     var nights = Math.max(0, days - 1);
 
     var itemFood = 0;
@@ -455,7 +542,7 @@
           items: items
         });
       }
-      if (!out.length || out.length > 7) { return null; }
+      if (!out.length || out.length > MAX_DAYS) { return null; }
       return out;
     } catch (e) {
       return null;
@@ -476,6 +563,9 @@
     if (state.dest === 'custom') {
       parts.push('city=' + encodeURIComponent(state.customName || ''));
       parts.push('region=' + encodeURIComponent(state.customRegion || 'near'));
+    }
+    if (state.startDate && isValidDateStr(state.startDate)) {
+      parts.push('start=' + encodeURIComponent(state.startDate));
     }
     if (includePlan) {
       parts.push('p=' + encodePlan(state.itinerary));
@@ -512,7 +602,8 @@
       dest = map.dest;
     }
     if (!dest) { return null; }
-    var days = Math.round(clamp(map.days == null || map.days === '' ? 3 : map.days, 1, 7));
+    var days = Math.round(clamp(map.days == null || map.days === '' ? 3 : map.days, 1, MAX_DAYS));
+    var startDate = map.start && isValidDateStr(map.start) ? map.start : null;
     var who = PARTY[map.who] ? map.who : 'couple';
     var style = STYLES[map.style] ? map.style : 'food';
     var city = getCity(dest, { customName: customName, customRegion: customRegion });
@@ -520,7 +611,7 @@
     var bNum = Number(map.budget);
     var budget = map.budget == null || map.budget === '' || !isFinite(bNum) ? city.defaultBudget : Math.max(0, Math.round(bNum));
     var plan = map.p ? decodePlan(map.p) : null;
-    return { dest: dest, days: days, who: who, style: style, budget: budget, adults: counts.adults, children: counts.children, customName: customName, customRegion: customRegion, plan: plan };
+    return { dest: dest, days: days, who: who, style: style, budget: budget, adults: counts.adults, children: counts.children, customName: customName, customRegion: customRegion, startDate: startDate, plan: plan };
   }
 
   function stateFromQuery(search) {
@@ -542,6 +633,19 @@
     normalizeCounts: normalizeCounts,
     partyCounts: partyCounts,
     MAX_PEOPLE: MAX_PEOPLE,
+    MAX_DAYS: MAX_DAYS,
+    WEEKDAYS_KO: WEEKDAYS_KO,
+    isValidDateStr: isValidDateStr,
+    addDays: addDays,
+    diffDays: diffDays,
+    weekdayIndex: weekdayIndex,
+    weekdayKo: weekdayKo,
+    formatDotDate: formatDotDate,
+    formatShortDate: formatShortDate,
+    clampRangeDays: clampRangeDays,
+    rangeSummary: rangeSummary,
+    dayDateLabel: dayDateLabel,
+    todayStr: todayStr,
     scoreCourse: scoreCourse,
     generateItinerary: generateItinerary,
     createState: createState,

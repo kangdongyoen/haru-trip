@@ -346,13 +346,13 @@ def main():
     cfg = js(ctx, "HARU_TRIP_CONFIG")
     check("CONFIG.placesApiBase = 배포된 Cloudflare Worker URL",
           cfg.get("placesApiBase") == "https://haru-trip-places.rkdms0637.workers.dev", str(cfg.get("placesApiBase")))
-    check("버전 1.1.2 (config · sw 캐시 · manifest)",
-          cfg.get("version") == "1.1.2"
-          and "haru-trip-v1.1.2" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-          and "js/data-places.js?v=1.1.2" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-          and manifest.get("version") == "1.1.2"
-          and "js/data-places.js?v=1.1.2" in html
-          and "js/app.js?v=1.1.2" in html,
+    check("버전 1.1.3 (config · sw 캐시 · manifest)",
+          cfg.get("version") == "1.1.3"
+          and "haru-trip-v1.1.3" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+          and "js/data-places.js?v=1.1.3" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+          and manifest.get("version") == "1.1.3"
+          and "js/data-places.js?v=1.1.3" in html
+          and "js/app.js?v=1.1.3" in html,
           str(cfg.get("version")))
     guides = js(ctx, """TripData.CITIES.map(function(c){ var g = TripPlaces.guideFor(c); return {id:c.id, coords:g.coords, lodging:g.lodging, food:g.food}; })""")
     guide_ok = True
@@ -390,6 +390,46 @@ def main():
     check("실시간 지도 링크: mapsUrl 우선, 없으면 이름+주소 구글지도 검색", maps[0] == "https://maps.google.com/?cid=1" and maps[1].startswith("https://www.google.com/maps/search/?api=1&query="), str(maps))
     guide_maps = js(ctx, "TripPlaces.searchUrl('도쿄 아만 도쿄')")
     check("기본 추천 검색 링크: 구글지도 검색 URL", guide_maps.startswith("https://www.google.com/maps/search/?api=1&query=") and "%EB%8F%84%EC%BF%84" in guide_maps, guide_maps)
+
+    # ---------- 7c. date range picker logic (v1.1.3) ----------
+    check("날짜 문자열 검증: YYYY-MM-DD만 통과(없는 날짜·형식 오류 거부)",
+          js(ctx, "[TripCore.isValidDateStr('2026-12-24'), TripCore.isValidDateStr('2026-02-30'), TripCore.isValidDateStr('2026-13-01'), TripCore.isValidDateStr('2026-12-24 '), TripCore.isValidDateStr('2026-2-3'), TripCore.isValidDateStr(null)]")
+          == [True, False, False, False, False, False])
+    check("요일·표시 형식: 2026.12.24(목) · 12/24(목) · 일/토 구분",
+          js(ctx, "[TripCore.formatDotDate('2026-12-24'), TripCore.formatShortDate('2026-12-24'), TripCore.weekdayKo('2026-12-27'), TripCore.weekdayKo('2026-12-19')]")
+          == ["2026.12.24(목)", "12/24(목)", "일", "토"],
+          js(ctx, "[TripCore.formatDotDate('2026-12-24'), TripCore.formatShortDate('2026-12-24')]"))
+    check("날짜 더하기·빼기: 연도 넘김·윤년·월말 처리",
+          js(ctx, "[TripCore.addDays('2026-12-30', 3), TripCore.addDays('2028-02-28', 1), TripCore.addDays('2026-02-28', 1), TripCore.addDays('2026-12-24', -1), TripCore.addDays('bad', 1)]")
+          == ["2027-01-02", "2028-02-29", "2026-03-01", "2026-12-23", None],
+          js(ctx, "[TripCore.addDays('2026-12-30', 3), TripCore.addDays('2028-02-28', 1)]"))
+    check("날짜 차이(박수): 12/24~12/27 = 3박, 역방향 -3",
+          js(ctx, "[TripCore.diffDays('2026-12-24','2026-12-27'), TripCore.diffDays('2026-12-27','2026-12-24'), TripCore.diffDays('2026-12-24','2026-12-24')]") == [3, -3, 0])
+    check("범위 요약 문구: 'YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일) · N박 M일'",
+          js(ctx, "[TripCore.rangeSummary('2026-12-24', 4), TripCore.rangeSummary('2026-12-24', 1), TripCore.rangeSummary('2026-12-31', 2), TripCore.rangeSummary('bad', 3)]")
+          == ["2026.12.24(목) ~ 2026.12.27(일) · 3박 4일", "2026.12.24(목) ~ 2026.12.24(목) · 0박 1일", "2026.12.31(목) ~ 2027.01.01(금) · 1박 2일", ""],
+          js(ctx, "[TripCore.rangeSummary('2026-12-24', 4), TripCore.rangeSummary('2026-12-31', 2)]"))
+    check("범위 일수 보정: 최대 7일(6박), 최소 1일",
+          js(ctx, "[TripCore.MAX_DAYS, TripCore.clampRangeDays(99), TripCore.clampRangeDays(0), TripCore.clampRangeDays(4), TripCore.clampRangeDays(null)]") == [7, 7, 1, 4, 1])
+    check("Day N 짧은 날짜 라벨: 12/24(목), 12/25(금), 12/27(일)",
+          js(ctx, "[TripCore.dayDateLabel('2026-12-24', 0), TripCore.dayDateLabel('2026-12-24', 1), TripCore.dayDateLabel('2026-12-24', 3), TripCore.dayDateLabel(null, 0)]")
+          == ["12/24(목)", "12/25(금)", "12/27(일)", ""])
+    check("오늘 날짜 문자열(로컬 기준) YYYY-MM-DD",
+          js(ctx, "(function(){ var d = new Date(2026, 11, 19, 12, 0, 0); return TripCore.todayStr(d.getTime()); })()") == "2026-12-19")
+    st_date = js(ctx, "TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000, startDate:'2026-12-24'})")
+    check("createState: startDate 보존·4일 일정 생성, 잘못된 날짜는 null",
+          st_date["startDate"] == "2026-12-24" and len(st_date["itinerary"]) == 4
+          and js(ctx, "TripCore.createState({dest:'tokyo', days:3, startDate:'2026-02-30'}).startDate") is None,
+          str(st_date.get("startDate")))
+    q_date = ctx.eval("TripCore.buildQuery(TripCore.createState({dest:'tokyo', days:4, who:'couple', style:'food', budget:1200000, startDate:'2026-12-24'}), false)")
+    back_date = js(ctx, f"TripCore.stateFromQuery('?{q_date}')")
+    check("URL start=YYYY-MM-DD 포함·왕복 복원(startDate·days 유지)",
+          "start=2026-12-24" in q_date and back_date["startDate"] == "2026-12-24" and back_date["days"] == 4 and len(back_date["itinerary"]) == 4, q_date)
+    check("start 없는 기본 URL에는 start 파라미터 없음", "start=" not in ctx.eval("TripCore.buildQuery(TripCore.createState({dest:'tokyo', days:3}), false)"))
+    check("URL start 파라미터 검증: 잘못된 날짜는 무시(null)", js(ctx, "TripCore.parseQuery('?dest=tokyo&days=3&start=2027-13-40').startDate") is None)
+    st_max = js(ctx, "TripCore.createState({dest:'tokyo', days:99, startDate:'2026-12-24'})")
+    check("달력 범위 최대 7일: days 99 → 7일·7일 일정, 요약은 6박 7일",
+          st_max["days"] == 7 and len(st_max["itinerary"]) == 7 and js(ctx, "TripCore.rangeSummary('2026-12-24', 7)") == "2026.12.24(목) ~ 2026.12.30(수) · 6박 7일", str(st_max.get("days")))
 
     # ---------- 8. CONFIG links ----------
     cfg = js(ctx, "HARU_TRIP_CONFIG")

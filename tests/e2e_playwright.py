@@ -5,6 +5,7 @@
   python3 tests/e2e_playwright.py            # 로컬 서버 자동 기동
   BASE_URL=https://kangdongyoen.github.io/haru-trip/ python3 tests/e2e_playwright.py --live
 """
+import datetime
 import json
 import os
 import re
@@ -64,6 +65,54 @@ def get_state(page):
 
 def get_budget(page):
     return page.evaluate("() => window.HaruTrip.calcBudget()")
+
+
+# ---------- 달력 날짜 범위 선택기 도우미 (v1.1.3) ----------
+KO_WD = ["월", "화", "수", "목", "금", "토", "일"]
+
+
+def ko_wd(d):
+    return KO_WD[d.weekday()]
+
+
+def dot_date(d):
+    return f"{d.year:04d}.{d.month:02d}.{d.day:02d}({ko_wd(d)})"
+
+
+def short_date(d):
+    return f"{d.month:02d}/{d.day:02d}({ko_wd(d)})"
+
+
+def range_text(start, days):
+    end = start + datetime.timedelta(days=days - 1)
+    return f"{dot_date(start)} ~ {dot_date(end)} · {days - 1}박 {days}일"
+
+
+def safe_start(today):
+    """최대 6박 범위가 한 달 안에 들어오는 시작일을 고른다."""
+    cand = today + datetime.timedelta(days=3)
+    if (cand + datetime.timedelta(days=6)).month != cand.month:
+        nm_y = today.year + (1 if today.month == 12 else 0)
+        nm_m = 1 if today.month == 12 else today.month + 1
+        cand = datetime.date(nm_y, nm_m, 5)
+    return cand
+
+
+def cal_goto_month(page, target):
+    for _ in range(30):
+        label = page.locator("#cal-month").inner_text().strip()
+        m = re.match(r"(\d{4})년\s*(\d{1,2})월", label)
+        cur = int(m.group(1)) * 12 + int(m.group(2))
+        tgt = target.year * 12 + target.month
+        if cur == tgt:
+            break
+        page.locator("#cal-next" if cur < tgt else "#cal-prev").click()
+    return page.locator("#cal-month").inner_text().strip()
+
+
+def cal_goto_date(page, target):
+    cal_goto_month(page, target)
+    page.locator(f'.cal-day[data-date="{target.isoformat()}"]').click()
 
 
 def text_of(page, sel):
@@ -626,6 +675,166 @@ def main():
         el.close()
         PLACES_MOCK_STATE["mode"] = "unconfigured"
 
+        # ========================= 달력 날짜 범위 선택기 (v1.1.3) =========================
+        cal = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        try:
+            cal.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
+        except Exception:
+            pass
+        cal_errors = []
+        cpage = cal.new_page()
+        collect_errors(cpage, cal_errors)
+        cpage.goto(base, wait_until="networkidle", timeout=60000)
+        cpage.wait_for_selector("#dest-grid .dest-option")
+        today = datetime.date.today()
+
+        wk_headers = [t.strip() for t in cpage.locator(".cal-weekdays span").all_inner_texts()]
+        rec("달력: 요일 헤더 7열(일~토)", wk_headers == ["일", "월", "화", "수", "목", "금", "토"], str(wk_headers))
+        cpage.locator("#planner").scroll_into_view_if_needed()
+        rec("달력: 현재 월 표시·날짜 버튼 = 이번 달 일수",
+            cpage.locator("#cal-month").inner_text().strip() == f"{today.year}년 {today.month}월"
+            and cpage.locator("#cal-grid .cal-day").count() == (datetime.date(today.year + (today.month == 12), 1 if today.month == 12 else today.month + 1, 1) - datetime.timedelta(days=1)).day,
+            f"{cpage.locator('#cal-month').inner_text().strip()} / {cpage.locator('#cal-grid .cal-day').count()}")
+        rec("달력: 오늘 이전 날짜 비활성화(disabled) · 오늘은 선택 가능",
+            cpage.locator("#cal-grid .cal-day.is-past").count() == today.day - 1
+            and all(cpage.locator("#cal-grid .cal-day.is-past").nth(i).is_disabled() for i in range(min(today.day - 1, 5)))
+            and not cpage.locator(f'.cal-day[data-date="{today.isoformat()}"]').is_disabled()
+            and cpage.locator("#cal-grid .cal-day.is-past").first.is_disabled() if today.day > 1 else True,
+            f"past={cpage.locator('#cal-grid .cal-day.is-past').count()} today_day={today.day}")
+        rec("달력: 오늘 이전 월로는 이동 불가(이번 달에서 < 버튼 비활성)", cpage.locator("#cal-prev").is_disabled())
+        nm_y = today.year + (1 if today.month == 12 else 0)
+        nm_m = 1 if today.month == 12 else today.month + 1
+        cpage.locator("#cal-next").click()
+        next_label = cpage.locator("#cal-month").inner_text().strip()
+        cpage.locator("#cal-prev").click()
+        back_label = cpage.locator("#cal-month").inner_text().strip()
+        rec("달력: 월 이동 < > 버튼 동작(다음 달 → 이전 달 복귀)", next_label == f"{nm_y}년 {nm_m}월" and back_label == f"{today.year}년 {today.month}월", f"{next_label} / {back_label}")
+
+        start = safe_start(today)
+        end = start + datetime.timedelta(days=3)
+        cal_goto_date(cpage, start)
+        rec("달력: 출발일 클릭 → start 하이라이트·귀국일 안내",
+            cpage.locator("#cal-grid .cal-day.start").count() == 1
+            and cpage.locator("#cal-grid .cal-day.start").get_attribute("data-date") == start.isoformat()
+            and cpage.locator("#cal-grid .cal-day.end").count() == 0
+            and cpage.locator("#date-summary").get_attribute("data-range") == "start"
+            and dot_date(start) in text_of(cpage, "#date-summary") and "귀국일" in text_of(cpage, "#date-summary"),
+            text_of(cpage, "#date-summary"))
+        cal_goto_date(cpage, end)
+        ir_dates = cpage.locator("#cal-grid .cal-day.in-range").evaluate_all("els => els.map(e => e.getAttribute('data-date'))")
+        rec("달력: 귀국일 클릭 → start / in-range / end 하이라이트",
+            cpage.locator("#cal-grid .cal-day.start").get_attribute("data-date") == start.isoformat()
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == end.isoformat()
+            and ir_dates == [(start + datetime.timedelta(days=1)).isoformat(), (start + datetime.timedelta(days=2)).isoformat()],
+            str(ir_dates))
+        rec("달력: 날짜 선택 → 'YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일) · 3박 4일' 자동 계산",
+            text_of(cpage, "#date-summary") == range_text(start, 4) and cpage.locator("#date-summary").get_attribute("data-range") == "complete",
+            f"{text_of(cpage, '#date-summary')} vs {range_text(start, 4)}")
+        rec("달력: 날짜 선택과 '며칠' 칩(4일)·빠른 박수 칩(3박 4일) 양방향 동기화",
+            cpage.locator("#days-group [data-days='4']").get_attribute("aria-checked") == "true"
+            and cpage.locator("#nights-group [data-nights='3']").get_attribute("aria-pressed") == "true")
+        cpage.screenshot(path=os.path.join(EVID, "18_desktop_calendar.png"))
+
+        cpage.locator("#nights-group [data-nights='2']").click()
+        rec("빠른 박수 칩 '2박 3일' → 출발일 기준 귀국일 자동 계산(2박 3일)",
+            text_of(cpage, "#date-summary") == range_text(start, 3)
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == (start + datetime.timedelta(days=2)).isoformat()
+            and cpage.locator("#cal-grid .cal-day.in-range").count() == 1
+            and cpage.locator("#days-group [data-days='3']").get_attribute("aria-checked") == "true",
+            text_of(cpage, "#date-summary"))
+        cpage.locator("#days-group [data-days='5']").click()
+        rec("'며칠' 칩 5일 클릭 → 귀국일 자동 연장(4박 5일)",
+            text_of(cpage, "#date-summary") == range_text(start, 5)
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == (start + datetime.timedelta(days=4)).isoformat()
+            and cpage.locator("#nights-group [data-nights='4']").get_attribute("aria-pressed") == "true",
+            text_of(cpage, "#date-summary"))
+
+        # 역순 선택(늦은 날짜 → 이른 날짜)은 자동 정렬
+        late = start + datetime.timedelta(days=7)
+        early = start + datetime.timedelta(days=4)
+        cal_goto_date(cpage, late)
+        cal_goto_date(cpage, early)
+        rec("달력: 늦은 날짜→이른 날짜 역순 클릭 시 자동 정렬(출발<귀국)",
+            cpage.locator("#cal-grid .cal-day.start").get_attribute("data-date") == early.isoformat()
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == late.isoformat()
+            and text_of(cpage, "#date-summary") == range_text(early, 4),
+            text_of(cpage, "#date-summary"))
+
+        # 최대 7일(6박) 초과 선택은 7일로 보정 + 토스트 안내
+        cal_goto_date(cpage, early)
+        far = late + datetime.timedelta(days=20)
+        cal_goto_date(cpage, far)
+        clamped_end = early + datetime.timedelta(days=6)
+        cal_goto_month(cpage, clamped_end)
+        rec("달력: 최대 7일(6박) 초과 클릭은 7일로 보정·토스트 안내",
+            text_of(cpage, "#date-summary") == range_text(early, 7)
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == clamped_end.isoformat()
+            and cpage.locator("#days-group [data-days='7']").get_attribute("aria-checked") == "true"
+            and "최대 7일" in text_of(cpage, "#toast"),
+            f"{text_of(cpage, '#date-summary')} / toast={text_of(cpage, '#toast')}")
+
+        # 같은 날짜를 두 번 누르면 당일(0박 1일)
+        cal_goto_date(cpage, start)
+        cal_goto_date(cpage, start)
+        rec("달력: 같은 날짜를 두 번 클릭 → 당일(0박 1일) 선택",
+            text_of(cpage, "#date-summary") == range_text(start, 1)
+            and cpage.locator("#cal-grid .cal-day.start.end").count() == 1
+            and cpage.locator("#days-group [data-days='1']").get_attribute("aria-checked") == "true"
+            and cpage.locator("#nights-group [data-nights='0']").get_attribute("aria-pressed") == "true",
+            text_of(cpage, "#date-summary"))
+
+        # 최종 범위: start ~ start+3 (3박 4일) 선택 후 일정 생성
+        cal_goto_date(cpage, start)
+        cal_goto_date(cpage, end)
+        rec("달력: 최종 3박 4일 범위 선택 완료", text_of(cpage, "#date-summary") == range_text(start, 4), text_of(cpage, "#date-summary"))
+        cpage.locator("#generate-btn").click()
+        cpage.wait_for_selector("#result:not([hidden]) .day-card", timeout=30000)
+        cpage.wait_for_timeout(900)
+        cst = get_state(cpage)
+        rec("일정 생성: 달력 선택 출발일·4일이 상태에 반영",
+            cst["startDate"] == start.isoformat() and cst["days"] == 4 and cpage.locator(".day-card").count() == 4,
+            str({k: cst[k] for k in ("startDate", "days")}))
+        rec("URL에 start=YYYY-MM-DD·days=4 반영", f"start={start.isoformat()}" in cpage.url and "days=4" in cpage.url, cpage.url[:160])
+        day_dates = cpage.locator(".day-card .day-date").all_inner_texts()
+        exp_dates = [short_date(start + datetime.timedelta(days=i)) for i in range(4)]
+        rec("일정표 Day 1~4 헤더에 실제 날짜·요일 표시(예: 12/24(목))",
+            [t.strip() for t in day_dates] == exp_dates
+            and cpage.locator(".day-card .day-badge").first.inner_text().strip() == "DAY 1",
+            f"{day_dates} vs {exp_dates}")
+        rec("요약 보딩패스에 날짜 범위·박수·일수 표시",
+            cpage.locator(".trip-summary [data-trip-date]").count() == 1
+            and range_text(start, 4) in text_of(cpage, ".trip-summary [data-trip-date]"), text_of(cpage, ".trip-summary [data-trip-date]"))
+        cpage.locator("#kakao-btn").click()
+        cpage.wait_for_timeout(400)
+        ktext = ""
+        try:
+            ktext = cpage.evaluate("() => navigator.clipboard.readText()")
+        except Exception as e:
+            ktext = "ERR:" + str(e)
+        rec("카톡 요약: 날짜 범위 + DAY 1 · MM/DD(요일) ~ DAY 4 형식 포함",
+            ("📅 " + range_text(start, 4)) in ktext and ("DAY 1 · " + exp_dates[0]) in ktext and ("DAY 4 · " + exp_dates[3]) in ktext,
+            ktext[:220])
+        cpage.locator(".trip-summary").scroll_into_view_if_needed()
+        cpage.wait_for_timeout(250)
+        cpage.screenshot(path=os.path.join(EVID, "19a_desktop_summary_dates.png"))
+        cpage.locator(".day-card").first.evaluate("el => el.scrollIntoView({block: 'start'})")
+        cpage.wait_for_timeout(250)
+        cpage.screenshot(path=os.path.join(EVID, "19_desktop_result_dates.png"))
+        cpage.reload(wait_until="networkidle", timeout=60000)
+        cpage.wait_for_selector("#result:not([hidden]) .day-card", timeout=30000)
+        rst = get_state(cpage)
+        rec("새로고침 후 startDate·날짜 헤더 복원",
+            rst["startDate"] == start.isoformat()
+            and [t.strip() for t in cpage.locator(".day-card .day-date").all_inner_texts()] == exp_dates
+            and text_of(cpage, "#date-summary") == range_text(start, 4), str(rst.get("startDate")))
+        rec("새로고침 후 달력에 start/end/in-range 복원",
+            cpage.locator("#cal-grid .cal-day.start").get_attribute("data-date") == start.isoformat()
+            and cpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == end.isoformat()
+            and cpage.locator("#cal-grid .cal-day.in-range").count() == 2)
+        scan_forbidden(cpage, "달력 날짜 선택 결과")
+        rec("달력·날짜 표시 콘솔·페이지 오류 없음", not cal_errors, str(cal_errors[:3]))
+        cal.close()
+
         # ========================= MOBILE 390 =========================
         errors.clear()
         mctx = open_context(browser, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2, locale="ko-KR")
@@ -636,6 +845,27 @@ def main():
         overflow0 = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         rec("모바일 390px: 랜딩 가로 넘침 없음", overflow0 <= 1, overflow0)
         mpage.screenshot(path=os.path.join(EVID, "07_mobile390_landing.png"))
+
+        # 모바일 달력 날짜 범위 선택기: 가로 넘침 없음 + 터치 선택
+        mpage.locator("#calendar").scroll_into_view_if_needed()
+        m_start = safe_start(datetime.date.today())
+        m_end = m_start + datetime.timedelta(days=3)
+        cal_box = mpage.locator("#calendar").bounding_box()
+        day_box = mpage.locator("#cal-grid .cal-day").first.bounding_box()
+        overflow_cal = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        rec("모바일 390px: 달력 표가 화면 안에 들어옴(가로 넘침 0·7열 유지)",
+            overflow_cal <= 1 and cal_box and cal_box["x"] >= 0 and cal_box["x"] + cal_box["width"] <= 390.5
+            and day_box and day_box["width"] >= 30 and mpage.locator("#cal-grid .cal-day").count() >= 28,
+            f"overflow={overflow_cal} cal={cal_box} day={day_box}")
+        cal_goto_date(mpage, m_start)
+        cal_goto_date(mpage, m_end)
+        overflow_cal2 = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        rec("모바일: 달력에서 3박 4일 범위 선택·요약 문구 표시·가로 넘침 없음",
+            overflow_cal2 <= 1 and text_of(mpage, "#date-summary") == range_text(m_start, 4)
+            and mpage.locator("#cal-grid .cal-day.start").get_attribute("data-date") == m_start.isoformat()
+            and mpage.locator("#cal-grid .cal-day.end").get_attribute("data-date") == m_end.isoformat(),
+            f"{text_of(mpage, '#date-summary')} overflow={overflow_cal2}")
+        mpage.screenshot(path=os.path.join(EVID, "20_mobile390_calendar.png"))
 
         mpage.locator("#dest-grid [data-dest='danang']").click()
         mpage.locator("#days-group [data-days='4']").click()
@@ -649,6 +879,18 @@ def main():
         rec("모바일: 다낭 4일 아이동반 휴양 생성 → 4일·16항목", mpage.locator(".day-card").count() == 4 and mpage.locator(".plan-item").count() == 16, mpage.locator(".plan-item").count())
         mst = get_state(mpage)
         rec("모바일 상태: dest=danang·who=kids·style=relax", mst["dest"] == "danang" and mst["who"] == "kids" and mst["style"] == "relax")
+        m_day_dates = [t.strip() for t in mpage.locator(".day-card .day-date").all_inner_texts()]
+        m_exp_dates = [short_date(m_start + datetime.timedelta(days=i)) for i in range(4)]
+        rec("모바일: Day 1~4 헤더 날짜·요일 표시·요약에 날짜 범위",
+            mst["startDate"] == m_start.isoformat() and m_day_dates == m_exp_dates
+            and range_text(m_start, 4) in text_of(mpage, ".trip-summary [data-trip-date]"),
+            f"{m_day_dates} vs {m_exp_dates}")
+        mpage.locator(".trip-summary").scroll_into_view_if_needed()
+        mpage.wait_for_timeout(200)
+        mpage.screenshot(path=os.path.join(EVID, "21a_mobile390_summary_dates.png"))
+        mpage.locator(".day-card").first.evaluate("el => el.scrollIntoView({block: 'start'})")
+        mpage.wait_for_timeout(200)
+        mpage.screenshot(path=os.path.join(EVID, "21_mobile390_result_dates.png"))
         overflow1 = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         rec("모바일 390px: 결과 화면 가로 넘침 없음", overflow1 <= 1, overflow1)
         m_places_ok = mpage.locator("#places-block").count() == 1 and mpage.locator('[data-places-panel="lodging"] .place-card').count() == 3 and mpage.locator('[data-places-panel="food"] .place-card').count() == 3
@@ -702,6 +944,7 @@ def main():
         mpage.wait_for_selector("#result:not([hidden]) .day-card")
         st_after = get_state(mpage)
         rec("모바일: 새로고침 후 편집 일정 복원", st_after["itinerary"] == st_before["itinerary"])
+        rec("모바일: 새로고침 후 출발일·날짜 헤더 복원", st_after["startDate"] == m_start.isoformat() and [t.strip() for t in mpage.locator(".day-card .day-date").all_inner_texts()] == m_exp_dates, str(st_after.get("startDate")))
         checked_m = mpage.evaluate("() => document.querySelectorAll('input[data-check]:checked').length")
         rec("모바일: 체크리스트 상태 유지", checked_m == 1, checked_m)
         scan_forbidden(mpage, "모바일 결과")

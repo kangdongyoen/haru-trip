@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=1.1.2">
+  <link rel="stylesheet" href="css/style.css?v=1.1.3">
 </head>
 <body>
   <a class="skip-link" href="#planner">일정 짜기로 바로 가기</a>
@@ -123,6 +123,32 @@
               <div id="who-group" class="segmented segmented-wrap" role="radiogroup" aria-labelledby="who-label"></div>
               <p class="field-note" id="who-note">동행 유형을 고르면 기본 인원이 채워지고, 아래에서 직접 바꿀 수 있어요</p>
             </div>
+          </div>
+
+          <div class="form-block date-picker-block" id="date-picker-block" aria-labelledby="date-label">
+            <div class="form-label-row">
+              <span class="form-label" id="date-label">여행 날짜 (달력에서 출발일·귀국일 선택)</span>
+              <span class="date-range-summary" id="date-summary" data-range="none" role="status" aria-live="polite">달력에서 출발일과 귀국일을 클릭하세요</span>
+            </div>
+            <div class="date-quick" id="nights-group" role="group" aria-label="빠른 박수 선택"></div>
+            <div class="calendar" id="calendar" role="group" aria-label="여행 날짜 달력">
+              <div class="calendar-head">
+                <button type="button" class="cal-nav" id="cal-prev" data-cal-nav="-1" aria-label="이전 달">&lt;</button>
+                <strong class="cal-month" id="cal-month" aria-live="polite">2026년 12월</strong>
+                <button type="button" class="cal-nav" id="cal-next" data-cal-nav="1" aria-label="다음 달">&gt;</button>
+              </div>
+              <div class="cal-weekdays" aria-hidden="true">
+                <span class="is-sun">일</span>
+                <span>월</span>
+                <span>화</span>
+                <span>수</span>
+                <span>목</span>
+                <span>금</span>
+                <span class="is-sat">토</span>
+              </div>
+              <div class="cal-grid" id="cal-grid"></div>
+            </div>
+            <p class="field-note" id="date-note">오늘 이전 날짜는 고를 수 없고, 최대 7일(6박)까지 선택할 수 있어요. 빠른 박수 칩은 출발일을 기준으로 귀국일을 자동 계산해요.</p>
           </div>
 
           <div class="form-block people-block" aria-labelledby="people-label">
@@ -268,10 +294,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js?v=1.1.2"></script>
-  <script src="js/data-cities.js?v=1.1.2"></script>
-  <script src="js/planner.js?v=1.1.2"></script>
-  <script src="js/data-places.js?v=1.1.2"></script>
-  <script src="js/app.js?v=1.1.2"></script>
+  <script src="js/config.js?v=1.1.3"></script>
+  <script src="js/data-cities.js?v=1.1.3"></script>
+  <script src="js/planner.js?v=1.1.3"></script>
+  <script src="js/data-places.js?v=1.1.3"></script>
+  <script src="js/app.js?v=1.1.3"></script>
 </body>
 </html>

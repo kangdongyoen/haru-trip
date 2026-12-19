@@ -1,8 +1,8 @@
 {
- "base_url": "http://127.0.0.1:46673/",
+ "base_url": "http://127.0.0.1:37737/",
  "live": false,
- "total": 122,
- "passed": 122,
+ "total": 150,
+ "passed": 150,
  "failed": 0,
  "results": [
   {
@@ -98,7 +98,7 @@
   {
    "name": "URL 파라미터 반영(?dest=tokyo&days=4... adults=2&children=0)",
    "ok": true,
-   "detail": "http://127.0.0.1:46673/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000"
+   "detail": "http://127.0.0.1:37737/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000"
   },
   {
    "name": "여행 도구 박스 4종(시차·통화·플러그·교통앱) 표시",
@@ -298,7 +298,7 @@
   {
    "name": "공유 버튼: 클립보드에 현재 공유 URL 복사",
    "ok": true,
-   "detail": "clip=http://127.0.0.1:46673/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre url=http://127.0.0.1:46673/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre"
+   "detail": "clip=http://127.0.0.1:37737/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre url=http://127.0.0.1:37737/?dest=tokyo&days=4&who=couple&style=food&adults=2&childre"
   },
   {
    "name": "공유 완료 토스트 표시",
@@ -358,7 +358,7 @@
   {
    "name": "URL에 adults=3&children=1&dest=fukuoka 반영",
    "ok": true,
-   "detail": "http://127.0.0.1:46673/?dest=fukuoka&days=3&who=couple&style=food&adults=3&children=1&budget=1000000"
+   "detail": "http://127.0.0.1:37737/?dest=fukuoka&days=3&who=couple&style=food&adults=3&children=1&budget=1000000"
   },
   {
    "name": "후쿠오카 항목 지도 링크=Google Maps(후쿠오카 검색어 포함)",
@@ -403,7 +403,7 @@
   {
    "name": "직접 입력 URL: dest=custom·city=칭다오·region=near 포함",
    "ok": true,
-   "detail": "http://127.0.0.1:46673/?dest=custom&days=3&who=couple&style=food&adults=2&children=0&budget=1000000&city=%EC%B9%AD%EB%8B%A4%EC%98%A4&region=near"
+   "detail": "http://127.0.0.1:37737/?dest=custom&days=3&who=couple&style=food&adults=2&children=0&budget=1000000&city=%EC%B9%AD%EB%8B%A4%EC%98%A4&region=near"
   },
   {
    "name": "직접 입력 도시 지도 링크에 도시명 포함",
@@ -536,9 +536,139 @@
    "detail": "[]"
   },
   {
+   "name": "달력: 요일 헤더 7열(일~토)",
+   "ok": true,
+   "detail": "['일', '월', '화', '수', '목', '금', '토']"
+  },
+  {
+   "name": "달력: 현재 월 표시·날짜 버튼 = 이번 달 일수",
+   "ok": true,
+   "detail": "2026년 12월 / 31"
+  },
+  {
+   "name": "달력: 오늘 이전 날짜 비활성화(disabled) · 오늘은 선택 가능",
+   "ok": true,
+   "detail": "past=18 today_day=19"
+  },
+  {
+   "name": "달력: 오늘 이전 월로는 이동 불가(이번 달에서 < 버튼 비활성)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "달력: 월 이동 < > 버튼 동작(다음 달 → 이전 달 복귀)",
+   "ok": true,
+   "detail": "2027년 1월 / 2026년 12월"
+  },
+  {
+   "name": "달력: 출발일 클릭 → start 하이라이트·귀국일 안내",
+   "ok": true,
+   "detail": "2026.12.22(화) 출발 · 귀국일을 클릭하세요"
+  },
+  {
+   "name": "달력: 귀국일 클릭 → start / in-range / end 하이라이트",
+   "ok": true,
+   "detail": "['2026-12-23', '2026-12-24']"
+  },
+  {
+   "name": "달력: 날짜 선택 → 'YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일) · 3박 4일' 자동 계산",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.25(금) · 3박 4일 vs 2026.12.22(화) ~ 2026.12.25(금) · 3박 4일"
+  },
+  {
+   "name": "달력: 날짜 선택과 '며칠' 칩(4일)·빠른 박수 칩(3박 4일) 양방향 동기화",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "빠른 박수 칩 '2박 3일' → 출발일 기준 귀국일 자동 계산(2박 3일)",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.24(목) · 2박 3일"
+  },
+  {
+   "name": "'며칠' 칩 5일 클릭 → 귀국일 자동 연장(4박 5일)",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.26(토) · 4박 5일"
+  },
+  {
+   "name": "달력: 늦은 날짜→이른 날짜 역순 클릭 시 자동 정렬(출발<귀국)",
+   "ok": true,
+   "detail": "2026.12.26(토) ~ 2026.12.29(화) · 3박 4일"
+  },
+  {
+   "name": "달력: 최대 7일(6박) 초과 클릭은 7일로 보정·토스트 안내",
+   "ok": true,
+   "detail": "2026.12.26(토) ~ 2027.01.01(금) · 6박 7일 / toast=달력에서는 최대 7일(6박)까지 선택할 수 있어요"
+  },
+  {
+   "name": "달력: 같은 날짜를 두 번 클릭 → 당일(0박 1일) 선택",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.22(화) · 0박 1일"
+  },
+  {
+   "name": "달력: 최종 3박 4일 범위 선택 완료",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.25(금) · 3박 4일"
+  },
+  {
+   "name": "일정 생성: 달력 선택 출발일·4일이 상태에 반영",
+   "ok": true,
+   "detail": "{'startDate': '2026-12-22', 'days': 4}"
+  },
+  {
+   "name": "URL에 start=YYYY-MM-DD·days=4 반영",
+   "ok": true,
+   "detail": "http://127.0.0.1:37737/?dest=tokyo&days=4&who=couple&style=food&adults=2&children=0&budget=1200000&start=2026-12-22"
+  },
+  {
+   "name": "일정표 Day 1~4 헤더에 실제 날짜·요일 표시(예: 12/24(목))",
+   "ok": true,
+   "detail": "['12/22(화)', '12/23(수)', '12/24(목)', '12/25(금)'] vs ['12/22(화)', '12/23(수)', '12/24(목)', '12/25(금)']"
+  },
+  {
+   "name": "요약 보딩패스에 날짜 범위·박수·일수 표시",
+   "ok": true,
+   "detail": "📅 2026.12.22(화) ~ 2026.12.25(금) · 3박 4일"
+  },
+  {
+   "name": "카톡 요약: 날짜 범위 + DAY 1 · MM/DD(요일) ~ DAY 4 형식 포함",
+   "ok": true,
+   "detail": "✈️ HARU TRIP | 도쿄 4일 (성인 2명 총 2명)\n📅 2026.12.22(화) ~ 2026.12.25(금) · 3박 4일\n🍜 맛집 중심 · 1인 예산 1,200,000원\n\nDAY 1 · 12/22(화) · 도착 & 첫걸음\n  하네다·나리타 공항 도착 & 시내 이동 → 숙소 근처 소바·우동 첫 끼 → 호텔 체크인 & 주변 거리 산책 → 첫날 저녁: 이자카야·라멘\nDAY 2 · 12/"
+  },
+  {
+   "name": "새로고침 후 startDate·날짜 헤더 복원",
+   "ok": true,
+   "detail": "2026-12-22"
+  },
+  {
+   "name": "새로고침 후 달력에 start/end/in-range 복원",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "금지 표기 0건(달력 날짜 선택 결과)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "달력·날짜 표시 콘솔·페이지 오류 없음",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
    "name": "모바일 390px: 랜딩 가로 넘침 없음",
    "ok": true,
    "detail": "0"
+  },
+  {
+   "name": "모바일 390px: 달력 표가 화면 안에 들어옴(가로 넘침 0·7열 유지)",
+   "ok": true,
+   "detail": "overflow=0 cal={'x': 44, 'y': 266.65625, 'width': 302, 'height': 309.84375} day={'x': 135, 'y': 345.5, 'width': 38, 'height': 42}"
+  },
+  {
+   "name": "모바일: 달력에서 3박 4일 범위 선택·요약 문구 표시·가로 넘침 없음",
+   "ok": true,
+   "detail": "2026.12.22(화) ~ 2026.12.25(금) · 3박 4일 overflow=0"
   },
   {
    "name": "모바일: 다낭 4일 아이동반 휴양 생성 → 4일·16항목",
@@ -549,6 +679,11 @@
    "name": "모바일 상태: dest=danang·who=kids·style=relax",
    "ok": true,
    "detail": ""
+  },
+  {
+   "name": "모바일: Day 1~4 헤더 날짜·요일 표시·요약에 날짜 범위",
+   "ok": true,
+   "detail": "['12/22(화)', '12/23(수)', '12/24(목)', '12/25(금)'] vs ['12/22(화)', '12/23(수)', '12/24(목)', '12/25(금)']"
   },
   {
    "name": "모바일 390px: 결과 화면 가로 넘침 없음",
@@ -601,6 +736,11 @@
    "detail": ""
   },
   {
+   "name": "모바일: 새로고침 후 출발일·날짜 헤더 복원",
+   "ok": true,
+   "detail": "2026-12-22"
+  },
+  {
    "name": "모바일: 체크리스트 상태 유지",
    "ok": true,
    "detail": "1"
@@ -616,5 +756,5 @@
    "detail": "[]"
   }
  ],
- "at": "2026-12-19 09:10:49"
+ "at": "2026-12-19 09:51:59"
 }

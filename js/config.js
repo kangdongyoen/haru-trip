@@ -6,7 +6,7 @@
   var CONFIG = {
     brand: 'HARU TRIP',
     brandKo: '하루트립',
-    version: '1.1.2',
+    version: '1.1.3',
     siteUrl: 'https://kangdongyoen.github.io/haru-trip/',
     /* Cloudflare Worker: Google Places API(New) 프록시 (키는 Worker 시크릿에만 보관) */
     placesApiBase: 'https://haru-trip-places.rkdms0637.workers.dev',

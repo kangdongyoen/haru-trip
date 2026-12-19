@@ -24,8 +24,11 @@
     adults: 2,
     children: 0,
     customName: '',
-    customRegion: 'near'
+    customRegion: 'near',
+    startDate: null,
+    endDate: null
   };
+  var calView = { year: 0, month: 0, ready: false };
   var activeRegion = 'all';
   var budgetTouched = false;
   var state = null;
@@ -141,6 +144,15 @@
     }
     daysGroup.innerHTML = daysHtml;
 
+    var nightsGroup = $('nights-group');
+    if (nightsGroup) {
+      var nightsHtml = '';
+      for (var n = 0; n < CORE.MAX_DAYS; n++) {
+        nightsHtml += '<button type="button" class="preset-btn nights-btn" data-nights="' + n + '" aria-pressed="false">' + (n === 0 ? '당일' : n + '박 ' + (n + 1) + '일') + '</button>';
+      }
+      nightsGroup.innerHTML = nightsHtml;
+    }
+
     $('who-group').innerHTML = Object.keys(DATA.PARTY).map(function (key) {
       var p = DATA.PARTY[key];
       return '<button type="button" class="seg-btn" role="radio" aria-checked="false" data-who="' + key + '">' + esc(p.label) + ' <small>' + esc(p.sub) + '</small></button>';
@@ -225,6 +237,182 @@
     updateHero();
   }
 
+  /* ---------- 달력 날짜 범위 선택기 (v1.1.3) ---------- */
+
+  function monthIndexOf(y, m) { return y * 12 + (m - 1); }
+
+  function todayMonthIndex() {
+    var t = new Date();
+    return monthIndexOf(t.getFullYear(), t.getMonth() + 1);
+  }
+
+  function calViewFromDate(dateStr) {
+    if (CORE.isValidDateStr(dateStr)) {
+      calView.year = Number(dateStr.slice(0, 4));
+      calView.month = Number(dateStr.slice(5, 7));
+      calView.ready = true;
+      return;
+    }
+    var t = new Date();
+    calView.year = t.getFullYear();
+    calView.month = t.getMonth() + 1;
+    calView.ready = true;
+  }
+
+  function ensureCalView() {
+    if (!calView.ready) { calViewFromDate(form.startDate); }
+  }
+
+  function syncDaysUI() {
+    Array.prototype.forEach.call(document.querySelectorAll('#days-group .seg-btn'), function (el) {
+      el.setAttribute('aria-checked', String(Number(el.getAttribute('data-days')) === form.days));
+    });
+    var note = $('days-note');
+    if (note) {
+      if (form.startDate && form.endDate) {
+        note.textContent = '달력 선택과 연동돼요 · ' + CORE.rangeSummary(form.startDate, form.days);
+      } else {
+        note.textContent = '1일 ~ 7일 · 출발일을 고른 뒤 빠른 박수 칩을 누르면 귀국일이 자동 계산돼요';
+      }
+    }
+  }
+
+  function renderDateSummary() {
+    var el = $('date-summary');
+    if (!el) { return; }
+    var start = form.startDate;
+    var end = form.endDate;
+    if (CORE.isValidDateStr(start) && CORE.isValidDateStr(end)) {
+      var span = CORE.diffDays(start, end) + 1;
+      el.setAttribute('data-range', 'complete');
+      el.textContent = CORE.rangeSummary(start, span);
+    } else if (CORE.isValidDateStr(start)) {
+      el.setAttribute('data-range', 'start');
+      el.textContent = CORE.formatDotDate(start) + ' 출발 · 귀국일을 클릭하세요';
+    } else {
+      el.setAttribute('data-range', 'none');
+      el.textContent = '달력에서 출발일과 귀국일을 클릭하세요 (' + (form.days - 1) + '박 ' + form.days + '일 기준)';
+    }
+  }
+
+  function renderNightsQuick() {
+    var hasRange = !!(CORE.isValidDateStr(form.startDate) && CORE.isValidDateStr(form.endDate));
+    var nights = hasRange ? CORE.diffDays(form.startDate, form.endDate) : -1;
+    Array.prototype.forEach.call(document.querySelectorAll('#nights-group [data-nights]'), function (el) {
+      el.setAttribute('aria-pressed', String(hasRange && Number(el.getAttribute('data-nights')) === nights));
+    });
+  }
+
+  function renderCalendar() {
+    var grid = $('cal-grid');
+    if (!grid) { return; }
+    ensureCalView();
+    var today = CORE.todayStr();
+    var y = calView.year;
+    var m = calView.month;
+    var firstWeekday = new Date(y, m - 1, 1).getDay();
+    var daysInMonth = new Date(y, m, 0).getDate();
+    $('cal-month').textContent = y + '년 ' + m + '월';
+    var viewIdx = monthIndexOf(y, m);
+    var minIdx = todayMonthIndex();
+    var prevBtn = $('cal-prev');
+    var nextBtn = $('cal-next');
+    if (prevBtn) { prevBtn.disabled = viewIdx <= minIdx; }
+    if (nextBtn) { nextBtn.disabled = viewIdx >= minIdx + 24; }
+
+    var cells = '';
+    var i;
+    for (i = 0; i < firstWeekday; i++) { cells += '<span class="cal-blank" aria-hidden="true"></span>'; }
+    for (var d = 1; d <= daysInMonth; d++) {
+      var ds = y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+      var weekday = (firstWeekday + d - 1) % 7;
+      var isPast = ds < today;
+      var isToday = ds === today;
+      var isStart = !!(form.startDate && ds === form.startDate);
+      var isEnd = !!(form.endDate && ds === form.endDate);
+      var inRange = !!(form.startDate && form.endDate && ds > form.startDate && ds < form.endDate);
+      var cls = 'cal-day';
+      if (isStart) { cls += ' start'; }
+      if (isEnd) { cls += ' end'; }
+      if (inRange) { cls += ' in-range'; }
+      if (isToday) { cls += ' is-today'; }
+      if (isPast) { cls += ' is-past'; }
+      if (weekday === 0) { cls += ' is-sun'; }
+      if (weekday === 6) { cls += ' is-sat'; }
+      var tag = '';
+      if (isStart && isEnd) { tag = '<em class="cal-tag">당일</em>'; }
+      else if (isStart) { tag = '<em class="cal-tag">출발</em>'; }
+      else if (isEnd) { tag = '<em class="cal-tag">귀국</em>'; }
+      var label = y + '년 ' + m + '월 ' + d + '일 ' + CORE.weekdayKo(ds) + '요일' + (isPast ? ' (지난 날짜)' : '');
+      cells += '<button type="button" class="' + cls + '" data-date="' + ds + '" data-weekday="' + weekday + '"' +
+        ' aria-pressed="' + ((isStart || isEnd) ? 'true' : 'false') + '"' +
+        (isPast ? ' disabled aria-disabled="true"' : '') +
+        ' aria-label="' + label + '"><span class="cal-num">' + d + '</span>' + tag + '</button>';
+    }
+    var trailing = (7 - ((firstWeekday + daysInMonth) % 7)) % 7;
+    for (i = 0; i < trailing; i++) { cells += '<span class="cal-blank" aria-hidden="true"></span>'; }
+    grid.innerHTML = cells;
+    renderDateSummary();
+    renderNightsQuick();
+  }
+
+  function shiftCalendarMonth(delta) {
+    ensureCalView();
+    var idx = monthIndexOf(calView.year, calView.month) + delta;
+    var minIdx = todayMonthIndex();
+    if (idx < minIdx) { idx = minIdx; }
+    if (idx > minIdx + 24) { idx = minIdx + 24; }
+    calView.year = Math.floor(idx / 12);
+    calView.month = (idx % 12) + 1;
+    renderCalendar();
+  }
+
+  /* 달력 날짜 클릭: 첫 클릭 = 출발일, 두 번째 클릭 = 귀국일 (1~7일 범위로 보정) */
+  function handleCalendarDateClick(ds) {
+    if (!CORE.isValidDateStr(ds)) { return; }
+    var today = CORE.todayStr();
+    if (ds < today) { return; }
+    if (!form.startDate || (form.startDate && form.endDate)) {
+      form.startDate = ds;
+      form.endDate = null;
+      syncDaysUI();
+      renderCalendar();
+      updateHero();
+      return;
+    }
+    var start = form.startDate;
+    var end = ds;
+    if (end < start) {
+      var tmp = start; start = end; end = tmp;
+    }
+    var span = CORE.diffDays(start, end) + 1;
+    if (span > CORE.MAX_DAYS) {
+      end = CORE.addDays(start, CORE.MAX_DAYS - 1);
+      span = CORE.MAX_DAYS;
+      toast('달력에서는 최대 ' + CORE.MAX_DAYS + '일(' + (CORE.MAX_DAYS - 1) + '박)까지 선택할 수 있어요');
+    }
+    form.startDate = start;
+    form.endDate = end;
+    form.days = span;
+    syncDaysUI();
+    renderCalendar();
+    updateHero();
+  }
+
+  /* 빠른 박수 칩: 출발일(없으면 오늘) 기준으로 귀국일 자동 계산 */
+  function applyNightsQuick(nights) {
+    nights = clamp(nights, 0, CORE.MAX_DAYS - 1);
+    var today = CORE.todayStr();
+    var start = (CORE.isValidDateStr(form.startDate) && form.startDate >= today) ? form.startDate : today;
+    form.startDate = start;
+    form.endDate = CORE.addDays(start, nights);
+    form.days = nights + 1;
+    calViewFromDate(start);
+    syncDaysUI();
+    renderCalendar();
+    updateHero();
+  }
+
   function syncFormUI() {
     Array.prototype.forEach.call(document.querySelectorAll('#region-tabs .region-tab'), function (el) {
       el.setAttribute('aria-selected', String(el.getAttribute('data-region') === activeRegion));
@@ -232,9 +420,11 @@
     Array.prototype.forEach.call(document.querySelectorAll('#dest-grid .dest-option'), function (el) {
       el.setAttribute('aria-checked', String(el.getAttribute('data-dest') === form.dest));
     });
-    Array.prototype.forEach.call(document.querySelectorAll('#days-group .seg-btn'), function (el) {
-      el.setAttribute('aria-checked', String(Number(el.getAttribute('data-days')) === form.days));
-    });
+    if (CORE.isValidDateStr(form.startDate) && CORE.isValidDateStr(form.endDate)) {
+      form.days = clamp(CORE.diffDays(form.startDate, form.endDate) + 1, 1, CORE.MAX_DAYS);
+    }
+    syncDaysUI();
+    renderCalendar();
     Array.prototype.forEach.call(document.querySelectorAll('#who-group .seg-btn'), function (el) {
       el.setAttribute('aria-checked', String(el.getAttribute('data-who') === form.who));
     });
@@ -826,9 +1016,12 @@
     var items = day.items || [];
     var list = items.length ? items.map(function (it, i) { return itemHtml(it, d, i, items.length, city); }).join('') : '';
     var routeUrl = dayRouteUrl(city, day);
+    var dayDate = state.startDate ? CORE.dayDateLabel(state.startDate, d) : '';
+    var dateHtml = dayDate ? '<span class="day-date" data-day-date="' + d + '">' + esc(dayDate) + '</span>' : '';
     return '<article class="day-card reveal" style="--i:' + (d + 1) + '" data-day-card="' + d + '">' +
       '<div class="day-head">' +
         '<span class="day-badge">DAY ' + (d + 1) + '</span>' +
+        dateHtml +
         '<div class="day-head-text">' +
           '<h4 class="day-title">' + esc(day.title) + '</h4>' +
           (day.area ? '<span class="day-area">' + esc(day.area) + '</span>' : '') +
@@ -944,6 +1137,7 @@
           '<p class="trip-summary-eyebrow">BOARDING PASS · HARU TRIP · 2026년 12월 요금 기준</p>' +
           '<h2><span class="flag" aria-hidden="true">' + esc(city.code) + '</span>' + esc(city.name) + ' ' + state.days + '일 일정</h2>' +
           '<ul class="trip-meta">' +
+            (state.startDate ? '<li class="trip-date" data-trip-date="true">📅 ' + esc(CORE.rangeSummary(state.startDate, state.days)) + '</li>' : '') +
             '<li>' + esc(partyLabel) + ' · ' + peopleText(b.adults, b.children) + ' (총 ' + b.travelers + '명)</li>' +
             '<li>' + DATA.STYLES[state.style].emoji + ' ' + esc(DATA.STYLES[state.style].label) + ' 중심</li>' +
             '<li>💰 1인 예산 ' + fmt(state.budget) + '원</li>' +
@@ -1064,11 +1258,14 @@
     var b = CORE.calcBudget(state);
     var lines = [];
     lines.push('✈️ HARU TRIP | ' + city.name + ' ' + state.days + '일 (' + peopleText(b.adults, b.children) + ' 총 ' + b.travelers + '명)');
+    if (state.startDate) { lines.push('📅 ' + CORE.rangeSummary(state.startDate, state.days)); }
     lines.push(DATA.STYLES[state.style].emoji + ' ' + DATA.STYLES[state.style].label + ' 중심 · 1인 예산 ' + fmt(state.budget) + '원');
     lines.push('');
     state.itinerary.forEach(function (day, i) {
       var names = (day.items || []).map(function (it) { return it.name; }).join(' → ');
-      lines.push('DAY ' + (i + 1) + ' · ' + day.title);
+      var dayHead = 'DAY ' + (i + 1);
+      if (state.startDate) { dayHead += ' · ' + CORE.dayDateLabel(state.startDate, i); }
+      lines.push(dayHead + ' · ' + day.title);
       lines.push('  ' + names);
     });
     lines.push('');
@@ -1181,7 +1378,22 @@
     });
     $('days-group').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-days]');
-      if (btn) { form.days = Number(btn.getAttribute('data-days')); syncFormUI(); }
+      if (!btn) { return; }
+      form.days = clamp(Number(btn.getAttribute('data-days')), 1, CORE.MAX_DAYS);
+      if (CORE.isValidDateStr(form.startDate)) {
+        form.endDate = CORE.addDays(form.startDate, form.days - 1);
+      }
+      syncFormUI();
+    });
+    $('nights-group').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-nights]');
+      if (btn) { applyNightsQuick(Number(btn.getAttribute('data-nights'))); }
+    });
+    $('calendar').addEventListener('click', function (e) {
+      var nav = e.target.closest('[data-cal-nav]');
+      if (nav) { shiftCalendarMonth(Number(nav.getAttribute('data-cal-nav'))); return; }
+      var dayBtn = e.target.closest('.cal-day');
+      if (dayBtn && !dayBtn.disabled) { handleCalendarDateClick(dayBtn.getAttribute('data-date')); }
     });
     $('who-group').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-who]');
@@ -1268,7 +1480,8 @@
         adults: form.adults,
         children: form.children,
         customName: (form.customName || '').trim(),
-        customRegion: form.customRegion
+        customRegion: form.customRegion,
+        startDate: form.startDate || null
       });
       animateNext = true;
       updateUrl(false);
@@ -1454,8 +1667,11 @@
         adults: state.adults,
         children: state.children,
         customName: state.customName || '',
-        customRegion: state.customRegion || 'near'
+        customRegion: state.customRegion || 'near',
+        startDate: state.startDate || null,
+        endDate: state.startDate ? CORE.addDays(state.startDate, state.days - 1) : null
       };
+      calViewFromDate(form.startDate);
       budgetTouched = true;
       activeRegion = state.dest === 'custom' ? 'custom' : ((DATA.CITIES_BY_ID[state.dest] && DATA.CITIES_BY_ID[state.dest].region) || 'all');
       renderDestGrid();
@@ -1478,8 +1694,18 @@
           dest: state.dest, days: state.days, who: state.who, style: state.style,
           budget: state.budget, adults: state.adults, children: state.children,
           customName: state.customName, customRegion: state.customRegion,
+          startDate: state.startDate || null,
           itinerary: state.itinerary, edited: state.edited
         })) : null;
+      },
+      getDateRange: function () {
+        if (!state || !state.startDate) { return null; }
+        return {
+          startDate: state.startDate,
+          endDate: CORE.addDays(state.startDate, state.days - 1),
+          days: state.days,
+          summary: CORE.rangeSummary(state.startDate, state.days)
+        };
       },
       calcBudget: function () { return state ? CORE.calcBudget(state) : null; },
       getCity: function () { return state ? stateCity() : null; },

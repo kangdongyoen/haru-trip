@@ -49,7 +49,7 @@
 [PASS] manifest 아이콘 파일 전부 존재(192/512/maskable)
 [PASS] PWA 필수 파일(manifest.webmanifest, sw.js, index.html) 존재
 [PASS] CONFIG.placesApiBase = 배포된 Cloudflare Worker URL
-[PASS] 버전 1.1.2 (config · sw 캐시 · manifest)
+[PASS] 버전 1.1.3 (config · sw 캐시 · manifest)
 [PASS] 도시 20곳 모두 기본 추천 숙소 3곳·맛집 3곳 + 검색 좌표(위경도) 보유
 [PASS] 직접 입력 도시: 권역(kr/near/far)별 폴백 3+3·도시명 치환·좌표 없음
 [PASS] 실시간 검색어: 도시명+호텔/맛집
@@ -60,9 +60,22 @@
 [PASS] 실시간 사진 URL: Worker /places/photo + name 인코딩 + w=400
 [PASS] 실시간 지도 링크: mapsUrl 우선, 없으면 이름+주소 구글지도 검색
 [PASS] 기본 추천 검색 링크: 구글지도 검색 URL
+[PASS] 날짜 문자열 검증: YYYY-MM-DD만 통과(없는 날짜·형식 오류 거부)
+[PASS] 요일·표시 형식: 2026.12.24(목) · 12/24(목) · 일/토 구분
+[PASS] 날짜 더하기·빼기: 연도 넘김·윤년·월말 처리
+[PASS] 날짜 차이(박수): 12/24~12/27 = 3박, 역방향 -3
+[PASS] 범위 요약 문구: 'YYYY.MM.DD(요일) ~ YYYY.MM.DD(요일) · N박 M일'
+[PASS] 범위 일수 보정: 최대 7일(6박), 최소 1일
+[PASS] Day N 짧은 날짜 라벨: 12/24(목), 12/25(금), 12/27(일)
+[PASS] 오늘 날짜 문자열(로컬 기준) YYYY-MM-DD
+[PASS] createState: startDate 보존·4일 일정 생성, 잘못된 날짜는 null
+[PASS] URL start=YYYY-MM-DD 포함·왕복 복원(startDate·days 유지)
+[PASS] start 없는 기본 URL에는 start 파라미터 없음
+[PASS] URL start 파라미터 검증: 잘못된 날짜는 무시(null)
+[PASS] 달력 범위 최대 7일: days 99 → 7일·7일 일정, 요약은 6박 7일
 [PASS] CONFIG.links: 실제 라이브 링크 4개(아카이브·무료 키트·크몽 5호·AI 키트) 모두 연결
 
 =====================================
-PASS 63 / FAIL 0
+PASS 76 / FAIL 0
 =====================================
 ALL PASS
