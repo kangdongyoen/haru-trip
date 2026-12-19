@@ -27,7 +27,7 @@ def check(name, cond, detail=""):
 def boot():
     ctx = quickjs.Context()
     ctx.eval("globalThis.window = globalThis;")
-    for f in ["js/config.js", "js/data-cities.js", "js/planner.js"]:
+    for f in ["js/config.js", "js/data-cities.js", "js/planner.js", "js/data-places.js"]:
         with open(os.path.join(ROOT, f), encoding="utf-8") as fp:
             ctx.eval(fp.read())
     return ctx
@@ -305,7 +305,7 @@ def main():
 
     # ---------- 6. forbidden scan ----------
     forbidden_chars = ["\u2014", "\u2013", "\u2500\u2500"]
-    brand_re = re.compile(r"루센트|명성|LUCENT|rucent", re.I)
+    brand_re = re.compile(r"루센트|명성|LUCENT|rucent|인테리어", re.I)
     scan_files = []
     for base, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in ("evidence", "tests", "qa", "tools", ".git")]
@@ -320,7 +320,7 @@ def main():
                 bad.append((os.path.relpath(path, ROOT), repr(ch)))
         if brand_re.search(text):
             bad.append((os.path.relpath(path, ROOT), "brand word"))
-    check(f"금지 표기 0건 스캔({len(scan_files)}개 파일): — · – · ── · 루센트/명성/LUCENT", not bad, str(bad[:8]))
+    check(f"금지 표기 0건 스캔({len(scan_files)}개 파일): — · – · ── · 루센트/명성/LUCENT/인테리어", not bad, str(bad[:8]))
 
     # ---------- 7. asset references ----------
     html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -341,6 +341,55 @@ def main():
             check(f"파일 존재 {f}", False)
     check("PWA 필수 파일(manifest.webmanifest, sw.js, index.html) 존재",
           all(os.path.exists(os.path.join(ROOT, f)) for f in ["manifest.webmanifest", "sw.js", "index.html"]))
+
+    # ---------- 7b. places (실시간 숙소·맛집 연동 준비) ----------
+    cfg = js(ctx, "HARU_TRIP_CONFIG")
+    check("CONFIG.placesApiBase = 배포된 Cloudflare Worker URL",
+          cfg.get("placesApiBase") == "https://haru-trip-places.rkdms0637.workers.dev", str(cfg.get("placesApiBase")))
+    check("버전 1.1.2 (config · sw 캐시 · manifest)",
+          cfg.get("version") == "1.1.2"
+          and "haru-trip-v1.1.2" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+          and "js/data-places.js?v=1.1.2" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+          and manifest.get("version") == "1.1.2"
+          and "js/data-places.js?v=1.1.2" in html
+          and "js/app.js?v=1.1.2" in html,
+          str(cfg.get("version")))
+    guides = js(ctx, """TripData.CITIES.map(function(c){ var g = TripPlaces.guideFor(c); return {id:c.id, coords:g.coords, lodging:g.lodging, food:g.food}; })""")
+    guide_ok = True
+    guide_detail = ""
+    for g in guides:
+        if not g["coords"] or not (-90 <= g["coords"]["lat"] <= 90) or not (-180 <= g["coords"]["lng"] <= 180):
+            guide_ok = False; guide_detail = f"{g['id']} coords"; break
+        for kind in ("lodging", "food"):
+            items = g[kind]
+            if len(items) != 3:
+                guide_ok = False; guide_detail = f"{g['id']} {kind} n={len(items)}"; break
+            for it in items:
+                if not all(str(it.get(k, "")).strip() for k in ("name", "area", "price", "tip", "query")):
+                    guide_ok = False; guide_detail = f"{g['id']} {kind} bad item {it}"; break
+            names = [it["name"] for it in items]
+            if len(set(names)) != len(names):
+                guide_ok = False; guide_detail = f"{g['id']} {kind} dup names"
+        if not guide_ok:
+            break
+    check("도시 20곳 모두 기본 추천 숙소 3곳·맛집 3곳 + 검색 좌표(위경도) 보유", guide_ok, guide_detail)
+    custom_guides = js(ctx, """['kr','near','far'].map(function(r){ var c = TripData.buildCustomCity('칭다오', r); var g = TripPlaces.guideFor(c); return {r:r, n1:g.lodging.length, n2:g.food.length, name:g.lodging[0].name, q:g.lodging[0].query, coords:g.coords}; })""")
+    check("직접 입력 도시: 권역(kr/near/far)별 폴백 3+3·도시명 치환·좌표 없음",
+          all(x["n1"] == 3 and x["n2"] == 3 and "칭다오" in x["name"] and "칭다오" in x["q"] and x["coords"] is None for x in custom_guides), str(custom_guides))
+    live_q = js(ctx, "[TripPlaces.liveQuery(TripData.CITIES_BY_ID.tokyo,'lodging'), TripPlaces.liveQuery(TripData.CITIES_BY_ID.tokyo,'food'), TripPlaces.liveQuery(TripData.CITIES_BY_ID.jeju,'lodging')]")
+    check("실시간 검색어: 도시명+호텔/맛집", live_q == ["도쿄 호텔", "도쿄 맛집", "제주 호텔"], str(live_q))
+    check("실시간 카드 포맷: 별점 '★4.6 (1,234)'", js(ctx, "TripPlaces.ratingText({rating:4.56,reviews:1234})") == "★4.6 (1,234)", js(ctx, "TripPlaces.ratingText({rating:4.56,reviews:1234})"))
+    check("실시간 카드 포맷: 평점 없음은 빈 문자열", js(ctx, "TripPlaces.ratingText({rating:null,reviews:3})") == "")
+    opens = js(ctx, "[TripPlaces.openStatus({openNow:true}).text, TripPlaces.openStatus({openNow:false}).text, TripPlaces.openStatus({status:'CLOSED_PERMANENTLY'}).text, TripPlaces.openStatus({}).text]")
+    check("실시간 카드 포맷: 영업 중/영업 종료/폐업/확인 필요", opens == ["영업 중", "영업 종료", "폐업", "영업시간 확인 필요"], str(opens))
+    prices = js(ctx, "[TripPlaces.priceLabel('PRICE_LEVEL_INEXPENSIVE'), TripPlaces.priceLabel('PRICE_LEVEL_MODERATE'), TripPlaces.priceLabel('PRICE_LEVEL_EXPENSIVE'), TripPlaces.priceLabel('PRICE_LEVEL_VERY_EXPENSIVE'), TripPlaces.priceLabel(null)]")
+    check("실시간 카드 포맷: 가격대 4단계(가성비·보통·고급·프리미엄)", all(prices[:4]) and prices[4] == "", str(prices))
+    photo = js(ctx, "TripPlaces.photoUrl('https://haru-trip-places.rkdms0637.workers.dev/','places/ChIJabc/photos/AeJbb3',400)")
+    check("실시간 사진 URL: Worker /places/photo + name 인코딩 + w=400", photo == "https://haru-trip-places.rkdms0637.workers.dev/places/photo?w=400&name=places%2FChIJabc%2Fphotos%2FAeJbb3", photo)
+    maps = js(ctx, "[TripPlaces.mapsLink({mapsUrl:'https://maps.google.com/?cid=1',name:'A'}), TripPlaces.mapsLink({mapsUrl:null,name:'스시집',address:'도쿄'})]")
+    check("실시간 지도 링크: mapsUrl 우선, 없으면 이름+주소 구글지도 검색", maps[0] == "https://maps.google.com/?cid=1" and maps[1].startswith("https://www.google.com/maps/search/?api=1&query="), str(maps))
+    guide_maps = js(ctx, "TripPlaces.searchUrl('도쿄 아만 도쿄')")
+    check("기본 추천 검색 링크: 구글지도 검색 URL", guide_maps.startswith("https://www.google.com/maps/search/?api=1&query=") and "%EB%8F%84%EC%BF%84" in guide_maps, guide_maps)
 
     # ---------- 8. CONFIG links ----------
     cfg = js(ctx, "HARU_TRIP_CONFIG")

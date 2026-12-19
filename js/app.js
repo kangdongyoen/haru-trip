@@ -5,6 +5,8 @@
   var DATA = window.TripData;
   var CORE = window.TripCore;
   var CONFIG = window.HARU_TRIP_CONFIG;
+  var PLACES = window.TripPlaces || null;
+  var PLACES_BASE = String(CONFIG.placesApiBase || '').replace(/\/+$/, '');
   var MAX_PEOPLE = CORE.MAX_PEOPLE || 20;
   var AIRPORT_CODES = {
     tokyo: 'NRT', osaka: 'KIX', danang: 'DAD', jeju: 'CJU', bangkok: 'BKK', paris: 'CDG',
@@ -32,6 +34,14 @@
   var dragSource = null;
   var toastTimer = null;
   var animateNext = false;
+
+  /* 실시간 숙소·맛집(Google Places Worker) 상태 */
+  var placesTab = 'lodging';
+  var placesRuntime = {};   /* key -> { status: loading|ready|unconfigured|error, error, at } */
+  var placesLive = {};      /* key -> { lodging: [], food: [], at, partial } */
+  var placesHealth = null;  /* null=미확인, true/false = Worker /health.places_configured */
+  var placesHealthInfo = null; /* { configured, remaining } */
+  var placesHealthAt = 0;
 
   function $(id) { return document.getElementById(id); }
 
@@ -435,6 +445,316 @@
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
   }
 
+  /* ---------- places: 실시간 숙소·맛집 + 도시별 폴백 ---------- */
+
+  function placesKey(city) {
+    return PLACES ? PLACES.cityKey(city) : 'unknown';
+  }
+
+  function placesGuide(city) {
+    if (PLACES) { return PLACES.guideFor(city); }
+    return { key: 'unknown', coords: null, lodging: [], food: [] };
+  }
+
+  function isCurrentPlacesKey(key) {
+    return !!(state && placesKey(stateCity()) === key);
+  }
+
+  /* HTTP 오류(500/429 등)에도 reject하지 않고 결과를 돌려줘 화면이 깨지지 않게 한다 */
+  function fetchJson(url, timeoutMs) {
+    return new Promise(function (resolve) {
+      if (typeof window.fetch !== 'function') {
+        resolve({ ok: false, status: 0, data: null, reason: 'no_fetch' });
+        return;
+      }
+      var done = false;
+      var timer = null;
+      var ctrl = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
+      function finish(res) {
+        if (done) { return; }
+        done = true;
+        if (timer) { window.clearTimeout(timer); }
+        resolve(res);
+      }
+      timer = window.setTimeout(function () {
+        if (ctrl) { try { ctrl.abort(); } catch (e) { /* noop */ } }
+        finish({ ok: false, status: 0, data: null, reason: 'timeout' });
+      }, timeoutMs || 9000);
+      var opts = { method: 'GET', cache: 'no-store' };
+      if (ctrl) { opts.signal = ctrl.signal; }
+      window.fetch(url, opts).then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+          finish({ ok: !!res.ok, status: res.status, data: data, reason: '' });
+        }, function () {
+          finish({ ok: !!res.ok, status: res.status, data: null, reason: 'read_error' });
+        });
+      }, function () {
+        finish({ ok: false, status: 0, data: null, reason: 'network' });
+      });
+    });
+  }
+
+  /* Worker /health의 places_configured(키 등록 여부)와 quota.remaining만 확인한다.
+     키가 아직 없으면 /places/search를 부르지 않아 500 콘솔 오류 없이 폴백으로 자연스럽게 넘어가고,
+     일일 한도를 다 써 remaining이 0이면 429를 부르지 않고 바로 폴백한다. */
+  function checkPlacesHealth(force) {
+    if (!PLACES_BASE) { return Promise.resolve({ configured: false, remaining: null }); }
+    if (!force && placesHealthInfo && (Date.now() - placesHealthAt) < 60000) {
+      return Promise.resolve(placesHealthInfo);
+    }
+    return fetchJson(PLACES_BASE + '/health', 6000).then(function (res) {
+      var d = (res.ok && res.data) ? res.data : null;
+      var remaining = null;
+      if (d && d.quota && typeof d.quota.remaining === 'number' && isFinite(d.quota.remaining)) {
+        remaining = Math.max(0, Math.round(d.quota.remaining));
+      }
+      placesHealthInfo = { configured: !!(d && d.places_configured === true), remaining: remaining };
+      placesHealth = placesHealthInfo.configured;
+      placesHealthAt = Date.now();
+      return placesHealthInfo;
+    });
+  }
+
+  function searchPlacesLive(city, kind, guide) {
+    var q = PLACES ? PLACES.liveQuery(city, kind) : '';
+    var url = PLACES_BASE + '/places/search?q=' + encodeURIComponent(q) + '&lang=ko&limit=3&radius=12000';
+    if (guide && guide.coords) {
+      url += '&lat=' + encodeURIComponent(String(guide.coords.lat)) + '&lng=' + encodeURIComponent(String(guide.coords.lng));
+    }
+    return fetchJson(url, 9000).then(function (res) {
+      if (res.ok && res.data && res.data.ok === true && Array.isArray(res.data.places)) {
+        return { ok: true, places: res.data.places.slice(0, 3), reason: '' };
+      }
+      var code = (res.data && res.data.error) ? String(res.data.error) : ('http_' + res.status);
+      return { ok: false, places: [], reason: code, status: res.status };
+    });
+  }
+
+  function loadPlaces(city, opts) {
+    opts = opts || {};
+    if (!PLACES_BASE || !city) { return Promise.resolve(null); }
+    var key = placesKey(city);
+    var rt = placesRuntime[key];
+    if (!opts.force && rt && rt.status === 'loading') { return Promise.resolve(null); }
+    placesRuntime[key] = { status: 'loading', error: '', at: Date.now() };
+    if (isCurrentPlacesKey(key)) { paintPlaces(); }
+    return checkPlacesHealth(!!opts.force).then(function (health) {
+      if (!health.configured) {
+        placesRuntime[key] = { status: 'unconfigured', error: 'server_not_configured', at: Date.now() };
+        if (isCurrentPlacesKey(key)) { paintPlaces(); }
+        return 'unconfigured';
+      }
+      if (health.remaining !== null && health.remaining <= 0) {
+        placesRuntime[key] = { status: 'error', error: 'daily_quota_exceeded', at: Date.now() };
+        if (isCurrentPlacesKey(key)) { paintPlaces(); }
+        return 'error';
+      }
+      var guide = placesGuide(city);
+      /* 남은 한도가 1건이면 숙소만 조회하고 맛집은 기본 추천으로 채운다(429 예방) */
+      var jobs;
+      if (health.remaining === 1) {
+        jobs = [
+          searchPlacesLive(city, 'lodging', guide),
+          Promise.resolve({ ok: false, places: [], reason: 'daily_quota_exceeded' })
+        ];
+      } else {
+        jobs = [
+          searchPlacesLive(city, 'lodging', guide),
+          searchPlacesLive(city, 'food', guide)
+        ];
+      }
+      return Promise.all(jobs).then(function (res) {
+        var lodging = res[0];
+        var food = res[1];
+        if (placesHealthInfo && placesHealthInfo.remaining !== null) {
+          placesHealthInfo.remaining = Math.max(0, placesHealthInfo.remaining - (lodging.ok ? 1 : 0) - (food.ok ? 1 : 0));
+        }
+        if (lodging.ok || food.ok) {
+          placesLive[key] = {
+            lodging: lodging.ok ? lodging.places : [],
+            food: food.ok ? food.places : [],
+            at: Date.now(),
+            partial: !(lodging.ok && food.ok)
+          };
+          placesRuntime[key] = { status: 'ready', error: '', at: Date.now() };
+          if (isCurrentPlacesKey(key)) { paintPlaces(); }
+          return 'live';
+        }
+        placesRuntime[key] = { status: 'error', error: (lodging.reason || food.reason || 'error'), at: Date.now() };
+        if (isCurrentPlacesKey(key)) { paintPlaces(); }
+        return 'error';
+      });
+    });
+  }
+
+  function handlePlacesLoadClick() {
+    if (!state) { return; }
+    var city = stateCity();
+    if (!city) { return; }
+    var rt = placesRuntime[placesKey(city)];
+    if (rt && rt.status === 'loading') { return; }
+    loadPlaces(city, { force: true }).then(function (result) {
+      if (result === 'live') { toast('실시간 숙소·맛집 정보를 불러왔어요'); }
+      else if (result === 'unconfigured') { toast('실시간 정보는 아직 준비 중이에요. 기본 추천 3곳을 보여드릴게요'); }
+      else if (result === 'error') { toast('지금은 실시간 정보를 불러오지 못해 기본 추천을 보여드려요'); }
+    });
+  }
+
+  function placesStatusInfo(model) {
+    var rt = model.status;
+    var hasLive = !!(model.live && ((model.live.lodging && model.live.lodging.length) || (model.live.food && model.live.food.length)));
+    if (rt === 'loading') {
+      return hasLive
+        ? { badge: '실시간 정보 업데이트 중', cls: 'is-live', note: '최신 Google Places 정보를 다시 확인하고 있어요.' }
+        : { badge: '실시간 정보 확인 중', cls: 'is-loading', note: 'Google Places 실시간 정보를 확인하고 있어요. 지금은 기본 추천을 먼저 보여드려요.' };
+    }
+    if (hasLive) {
+      return { badge: '실시간 Google 정보', cls: 'is-live', note: 'Google Places 실시간 평점·영업시간·사진을 바탕으로 한 추천이에요.' };
+    }
+    if (rt === 'error') {
+      var err = model.error || '';
+      var why = (err === 'daily_quota_exceeded' || err === 'http_429') ? '오늘 실시간 조회 한도를 다 썼어요.' : '지금은 실시간 정보를 불러오지 못했어요.';
+      return { badge: '기본 추천 가이드', cls: 'is-guide', note: why + ' 대신 도시별 기본 추천 3곳과 지도 검색 링크를 보여드려요. 잠시 후 다시 눌러 보세요.' };
+    }
+    return { badge: '기본 추천 가이드', cls: 'is-guide', note: '실시간 평점·영업시간 연동 준비 중이에요. 지금은 도시별 기본 추천 3곳과 지도 검색 링크를 보여드려요.' };
+  }
+
+  function placeCardFallback(item, kind, city) {
+    var q = item.query || ((city.name || '') + ' ' + item.name);
+    var href = PLACES ? PLACES.searchUrl(q) : ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q));
+    var emoji = kind === 'lodging' ? '🏨' : '🍽️';
+    return '<article class="place-card is-guide" data-place-card data-place-kind="' + kind + '" data-place-source="guide">' +
+      '<div class="place-thumb" aria-hidden="true"><span class="place-thumb-fallback">' + emoji + '</span></div>' +
+      '<div class="place-body">' +
+        '<div class="place-head">' +
+          '<h4 class="place-name">' + esc(item.name) + '</h4>' +
+          '<span class="place-tag is-guide">기본 추천</span>' +
+        '</div>' +
+        '<p class="place-line"><span class="place-area">📍 ' + esc(item.area) + '</span><span class="place-price">' + esc(item.price) + '</span></p>' +
+        '<p class="place-tip">' + esc(item.tip) + '</p>' +
+        '<a class="place-map" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' + esc(item.name) + ' 구글지도에서 보기">구글지도 보기</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function placeCardLive(p, kind) {
+    var name = (p && p.name) ? String(p.name) : '이름 없는 장소';
+    var rating = PLACES ? PLACES.ratingText(p) : '';
+    var open = PLACES ? PLACES.openStatus(p) : { cls: 'is-unknown', text: '영업시간 확인 필요' };
+    var price = PLACES ? PLACES.priceLabel(p && p.price) : '';
+    var address = (p && (p.address || p.fullAddress)) ? String(p.address || p.fullAddress) : '주소 정보 없음';
+    var href = PLACES ? PLACES.mapsLink(p) : '#';
+    var photoSrc = PLACES ? PLACES.photoUrl(PLACES_BASE, p && p.photo, 400) : '';
+    var emoji = kind === 'lodging' ? '🏨' : '🍽️';
+    var type = (p && p.type) ? String(p.type) : '';
+    var thumb = '<div class="place-thumb" aria-hidden="true"><span class="place-thumb-fallback">' + emoji + '</span>' +
+      (photoSrc ? '<img class="place-photo" src="' + esc(photoSrc) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + '</div>';
+    return '<article class="place-card is-live" data-place-card data-place-kind="' + kind + '" data-place-source="google"' + ((p && p.id) ? ' data-place-id="' + esc(p.id) + '"' : '') + '>' +
+      thumb +
+      '<div class="place-body">' +
+        '<div class="place-head">' +
+          '<h4 class="place-name">' + esc(name) + '</h4>' +
+          '<span class="place-open ' + open.cls + '">' + esc(open.text) + '</span>' +
+        '</div>' +
+        '<p class="place-line place-rating-line">' +
+          (rating ? '<span class="place-rating">' + esc(rating) + '</span>' : '<span class="place-rating is-empty">평점 정보 없음</span>') +
+          (price ? '<span class="place-price">' + esc(price) + '</span>' : '') +
+        '</p>' +
+        (type ? '<p class="place-type">' + esc(type) + '</p>' : '') +
+        '<p class="place-address">' + esc(address) + '</p>' +
+        '<a class="place-map" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' + esc(name) + ' 구글지도에서 보기">구글지도 보기</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function placesCardsFor(kind, model, city) {
+    var guideList = kind === 'lodging' ? model.guide.lodging : model.guide.food;
+    var liveList = model.live ? (model.live[kind] || []) : [];
+    var out = [];
+    var i;
+    if (liveList.length) {
+      for (i = 0; i < liveList.length && out.length < 3; i++) {
+        out.push(placeCardLive(liveList[i], kind));
+      }
+      /* 실시간 결과가 3곳보다 적으면 기본 추천으로 채운다 */
+      for (i = 0; out.length < 3 && i < guideList.length; i++) {
+        out.push(placeCardFallback(guideList[i], kind, city));
+      }
+      return out.join('');
+    }
+    for (i = 0; i < 3 && i < guideList.length; i++) {
+      out.push(placeCardFallback(guideList[i], kind, city));
+    }
+    return out.join('');
+  }
+
+  function placesHtml(city) {
+    var key = placesKey(city);
+    var guide = placesGuide(city);
+    var rt = placesRuntime[key] || null;
+    var live = placesLive[key] || null;
+    var model = { key: key, guide: guide, live: live, status: rt ? rt.status : 'idle', error: rt ? rt.error : '' };
+    var st = placesStatusInfo(model);
+    var hasLive = !!(live && ((live.lodging && live.lodging.length) || (live.food && live.food.length)));
+    var tab = placesTab === 'food' ? 'food' : 'lodging';
+    var loading = (model.status === 'loading');
+    var btnLabel = loading ? '불러오는 중...' : '숙소/맛집 불러오기';
+    var attr = hasLive
+      ? '<p class="places-attribution" data-places-attribution>정보 제공: Google · 평점·영업시간·사진은 Google Places 기준이며 현장 사정에 따라 달라질 수 있어요.</p>'
+      : '<p class="places-attribution is-guide" data-places-attribution>기본 추천 가이드(HARU TRIP 편집) · 실시간 정보 출처: Google</p>';
+    return '<section class="places-block no-print" id="places-block" aria-labelledby="places-title" data-places-mode="' + (hasLive ? 'live' : 'fallback') + '" data-places-status="' + esc(model.status) + '">' +
+      '<div class="block-head">' +
+        '<h3 id="places-title">📍 현지 추천 숙소 · 맛집 실시간 정보</h3>' +
+        '<p>' + esc(city.name) + '에서 많이 찾는 숙소 3곳과 맛집 3곳</p>' +
+      '</div>' +
+      '<div class="places-card">' +
+        '<div class="places-top">' +
+          '<div class="places-tabs" role="tablist" aria-label="숙소·맛집 탭">' +
+            '<button type="button" role="tab" class="places-tab" id="places-tab-lodging" aria-controls="places-panel-lodging" aria-selected="' + (tab === 'lodging' ? 'true' : 'false') + '" data-places-tab="lodging">🏨 숙소 <small>3곳</small></button>' +
+            '<button type="button" role="tab" class="places-tab" id="places-tab-food" aria-controls="places-panel-food" aria-selected="' + (tab === 'food' ? 'true' : 'false') + '" data-places-tab="food">🍽️ 맛집 <small>3곳</small></button>' +
+          '</div>' +
+          '<div class="places-actions">' +
+            '<span class="places-status ' + st.cls + '" id="places-status" role="status" aria-live="polite">' + esc(st.badge) + '</span>' +
+            '<button type="button" class="btn btn-soft places-refresh" id="places-load-btn"' + (loading ? ' disabled' : '') + '>' + esc(btnLabel) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="places-panel" id="places-panel-lodging" role="tabpanel" aria-labelledby="places-tab-lodging" data-places-panel="lodging"' + (tab === 'lodging' ? '' : ' hidden') + '>' +
+          '<div class="places-grid">' + placesCardsFor('lodging', model, city) + '</div>' +
+        '</div>' +
+        '<div class="places-panel" id="places-panel-food" role="tabpanel" aria-labelledby="places-tab-food" data-places-panel="food"' + (tab === 'food' ? '' : ' hidden') + '>' +
+          '<div class="places-grid">' + placesCardsFor('food', model, city) + '</div>' +
+        '</div>' +
+        '<p class="places-note" id="places-note">' + esc(st.note) + '</p>' +
+        attr +
+      '</div>' +
+    '</section>';
+  }
+
+  function paintPlaces() {
+    if (!state) { return; }
+    var city = stateCity();
+    var el = $('places-block');
+    if (!el || !city || !el.parentNode) { return; }
+    var holder = document.createElement('div');
+    holder.innerHTML = placesHtml(city);
+    var next = holder.firstElementChild;
+    if (next) { el.parentNode.replaceChild(next, el); }
+  }
+
+  function setPlacesTab(kind) {
+    placesTab = (kind === 'food') ? 'food' : 'lodging';
+    var block = $('places-block');
+    if (!block) { return; }
+    Array.prototype.forEach.call(block.querySelectorAll('[data-places-tab]'), function (b) {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-places-tab') === placesTab));
+    });
+    Array.prototype.forEach.call(block.querySelectorAll('[data-places-panel]'), function (p) {
+      p.hidden = (p.getAttribute('data-places-panel') !== placesTab);
+    });
+  }
+
   function dayRouteUrl(city, day) {
     var stops = (day.items || []).map(function (it) { return mapQuery(city, it); }).filter(Boolean);
     if (!stops.length) { return 'https://www.google.com/maps'; }
@@ -645,10 +965,17 @@
       '<div class="day-list" id="day-list">' + state.itinerary.map(function (day, d) { return dayHtml(day, d, city); }).join('') + '</div>' +
     '</section>';
 
-    $('result-root').innerHTML = summary + itin + budgetHtml(b) + checklistHtml();
+    $('result-root').innerHTML = summary + itin + placesHtml(city) + budgetHtml(b) + checklistHtml();
     updateChecklistProgress();
     $('result').hidden = false;
     animateResult($('result-root'));
+    /* 실시간 숙소·맛집: 아직 시도하지 않은 도시면 백그라운드로 Worker 설정 확인 후 조회 */
+    var pk = placesKey(city);
+    if (PLACES_BASE && !placesRuntime[pk] && !placesLive[pk]) {
+      window.setTimeout(function () {
+        if (state && placesKey(stateCity()) === pk) { loadPlaces(city, { force: false }); }
+      }, 0);
+    }
   }
 
   function animateResult(root) {
@@ -960,6 +1287,9 @@
     var root = $('result-root');
 
     root.addEventListener('click', function (e) {
+      var placesTabBtn = e.target.closest('[data-places-tab]');
+      if (placesTabBtn) { setPlacesTab(placesTabBtn.getAttribute('data-places-tab')); return; }
+      if (e.target.closest('#places-load-btn')) { handlePlacesLoadClick(); return; }
       var actionBtn = e.target.closest('[data-action]');
       if (actionBtn) { handleAction(actionBtn); return; }
       if (e.target.closest('#reset-checklist')) {
@@ -970,6 +1300,15 @@
         toast('체크리스트를 초기화했어요');
       }
     });
+
+    /* 실시간 카드 사진 로드 실패 시 엠블럼 폴백 표시(깨진 이미지 아이콘 방지) */
+    root.addEventListener('error', function (e) {
+      var img = e.target;
+      if (img && img.tagName === 'IMG' && img.className && img.className.indexOf('place-photo') !== -1) {
+        img.style.display = 'none';
+        if (img.parentNode) { img.parentNode.classList.add('is-missing'); }
+      }
+    }, true);
 
     root.addEventListener('change', function (e) {
       var cb = e.target.closest('input[data-check]');
@@ -1145,6 +1484,23 @@
       calcBudget: function () { return state ? CORE.calcBudget(state) : null; },
       getCity: function () { return state ? stateCity() : null; },
       getKakaoText: function () { return buildKakaoText(); },
+      getPlaces: function () {
+        if (!state) { return null; }
+        var city = stateCity();
+        var key = placesKey(city);
+        var rt = placesRuntime[key] || null;
+        var live = placesLive[key] || null;
+        return {
+          base: PLACES_BASE,
+          key: key,
+          tab: placesTab,
+          status: rt ? rt.status : 'idle',
+          error: rt ? rt.error : '',
+          configured: placesHealth,
+          remaining: placesHealthInfo ? placesHealthInfo.remaining : null,
+          live: live ? { lodging: (live.lodging || []).length, food: (live.food || []).length } : null
+        };
+      },
       lastCopiedText: '',
       version: CONFIG.version
     };

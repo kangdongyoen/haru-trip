@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVID = os.path.join(ROOT, "evidence")
@@ -75,7 +76,7 @@ def scan_forbidden(page, where):
     for ch in ["\u2014", "\u2013", "\u2500\u2500"]:
         if ch in body:
             bad.append(repr(ch))
-    if re.search(r"루센트|명성|LUCENT", body, re.I):
+    if re.search(r"루센트|명성|LUCENT|인테리어", body, re.I):
         bad.append("brand")
     rec(f"금지 표기 0건({where})", not bad, str(bad))
     return not bad
@@ -84,6 +85,68 @@ def scan_forbidden(page, where):
 def collect_errors(page, store):
     page.on("pageerror", lambda err: store.append("pageerror: " + str(err)))
     page.on("console", lambda msg: store.append("console: " + msg.text) if msg.type == "error" else None)
+
+
+# ---------- Cloudflare Worker(장소 API) 모의 응답 ----------
+WORKER_BASE = "https://haru-trip-places.rkdms0637.workers.dev"
+PLACES_MOCK_STATE = {"mode": "unconfigured"}  # unconfigured | live | quota0 | quota_one | search500
+MOCK_PLACES = [
+    {"id": "ChIJmock1", "name": "호텔 그레이스리 신주쿠", "address": "東京都新宿区西新宿3-20-2", "fullAddress": "일본 도쿄도 신주쿠구", "rating": 4.6, "reviews": 1234, "price": "PRICE_LEVEL_MODERATE", "type": "호텔", "openNow": True, "mapsUrl": "https://maps.google.com/?cid=111", "photo": "places/ChIJmock1/photos/AeJbb1", "status": "OPERATIONAL"},
+    {"id": "ChIJmock2", "name": "도쿄 스테이션 호텔", "address": "東京都千代田区丸の内1-9-1", "fullAddress": "일본 도쿄도", "rating": 4.5, "reviews": 5678, "price": "PRICE_LEVEL_EXPENSIVE", "type": "호텔", "openNow": False, "mapsUrl": "https://maps.google.com/?cid=222", "photo": None, "status": "OPERATIONAL"},
+    {"id": "ChIJmock3", "name": "도큐 스테이 신주쿠", "address": "東京都新宿区", "fullAddress": "일본 도쿄도", "rating": 4.2, "reviews": 890, "price": None, "type": "호텔", "openNow": None, "mapsUrl": None, "photo": "places/ChIJmock3/photos/AeJbb3", "status": "OPERATIONAL"},
+]
+MOCK_PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63b8c3c0f01f00050001ff89993d1d0000000049454e44ae426082")
+
+
+def worker_mock_handler(route):
+    url = route.request.url
+    mode = PLACES_MOCK_STATE["mode"]
+    cors = {"access-control-allow-origin": "*", "content-type": "application/json; charset=utf-8"}
+    if url.rstrip("/").endswith("/health"):
+        configured = mode != "unconfigured"
+        remaining = 0 if mode == "quota0" else (1 if mode == "quota_one" else 30)
+        body = {"ok": True, "service": "haru-trip-places", "version": "1.0.2", "daily_limit": 30,
+                "quota": {"used": 30 - remaining, "limit": 30, "remaining": remaining},
+                "places_configured": configured}
+        route.fulfill(status=200, headers=cors, body=json.dumps(body))
+    elif "/places/search" in url:
+        if mode == "quota0":
+            route.fulfill(status=429, headers=cors, body=json.dumps({"ok": False, "error": "daily_quota_exceeded", "used": 30, "limit": 30}))
+        elif mode == "search500":
+            route.fulfill(status=500, headers=cors, body=json.dumps({"ok": False, "error": "server_not_configured"}))
+        else:
+            q = parse_qs(urlparse(url).query).get("q", [""])[0]
+            is_food = "맛집" in q
+            names = ["스시다이 본점", "아후리 에비스 본점", "이치란 라멘 신주쿠점"] if is_food else ["호텔 그레이스리 신주쿠", "도쿄 스테이션 호텔", "도큐 스테이 신주쿠"]
+            places = []
+            for i, p in enumerate(MOCK_PLACES):
+                d = dict(p)
+                d["name"] = names[i]
+                if is_food:
+                    d["type"] = "식당"
+                places.append(d)
+            body = {"ok": True, "source": "google_places", "endpoint": "search", "count": 3, "places": places, "quota": {"used": 1, "limit": 30}}
+            route.fulfill(status=200, headers=cors, body=json.dumps(body))
+    elif "/places/photo" in url:
+        route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "image/png"}, body=MOCK_PNG)
+    else:
+        route.continue_()
+
+
+def open_context(browser, **kw):
+    """로컬 테스트는 Worker를 모의 응답(현재 배포 상태와 같은 키 미설정)으로 고정해 외부 의존 없이 검증한다."""
+    c = browser.new_context(**kw)
+    if not LIVE:
+        c.route(WORKER_BASE + "/**", worker_mock_handler)
+    return c
+
+
+def open_mock_context(browser, mode, **kw):
+    """라이브/로컬 모두에서 Worker 모의 응답(실시간·한도 소진 등)을 강제한다."""
+    PLACES_MOCK_STATE["mode"] = mode
+    c = browser.new_context(**kw)
+    c.route(WORKER_BASE + "/**", worker_mock_handler)
+    return c
 
 
 def main():
@@ -100,7 +163,7 @@ def main():
         errors = []
 
         # ========================= DESKTOP =========================
-        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        ctx = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         try:
             ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
         except Exception:
@@ -179,6 +242,44 @@ def main():
         page.screenshot(path=os.path.join(EVID, "04b_desktop_itinerary.png"))
         scan_forbidden(page, "데스크톱 결과")
 
+        # 4c. 현지 추천 숙소·맛집 섹션(실시간 Worker 연동 준비 + 폴백)
+        page.wait_for_selector("#places-block")
+        page.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status !== 'idle' && p.status !== 'loading'; }", timeout=20000)
+        pstat = page.evaluate("() => window.HaruTrip.getPlaces()")
+        rec("숙소·맛집 섹션: 제목 '📍 현지 추천 숙소 · 맛집 실시간 정보'", text_of(page, "#places-title") == "📍 현지 추천 숙소 · 맛집 실시간 정보", text_of(page, "#places-title"))
+        rec("숙소·맛집 섹션: 탭 2개(숙소 3곳·맛집 3곳)", page.locator("#places-block [role='tab']").count() == 2 and "숙소" in text_of(page, '[data-places-tab="lodging"]') and "맛집" in text_of(page, '[data-places-tab="food"]'), str(page.locator("#places-block [role='tab']").all_inner_texts()))
+        rec("숙소·맛집 카드: 숙소 3장·맛집 3장", page.locator('[data-places-panel="lodging"] .place-card').count() == 3 and page.locator('[data-places-panel="food"] .place-card').count() == 3, f"{page.locator('[data-places-panel=\"lodging\"] .place-card').count()} / {page.locator('[data-places-panel=\"food\"] .place-card').count()}")
+        rec("숙소/맛집 불러오기 버튼 존재", page.locator("#places-load-btn").count() == 1 and "숙소/맛집 불러오기" in text_of(page, "#places-load-btn"), text_of(page, "#places-load-btn"))
+        rec("Cloudflare Worker 연동 상태(로컬=키 미설정 폴백 고정 / 라이브=실시간 또는 폴백)", (pstat["status"] == "unconfigured") if not LIVE else (pstat["status"] in ("unconfigured", "ready", "error")), str(pstat))
+        if not LIVE:
+            rec("폴백 모드: data-places-mode=fallback · '기본 추천 가이드' 배지", page.locator("#places-block").get_attribute("data-places-mode") == "fallback" and "기본 추천 가이드" in text_of(page, "#places-status"), text_of(page, "#places-status"))
+            first = page.locator('[data-places-panel="lodging"] .place-card').first
+            ftxt = first.inner_text()
+            rec("폴백 숙소 카드: 이름·지역·가격대·팁·구글지도 보기", "아만 도쿄" in ftxt and "오테마치" in ftxt and "만 원대" in ftxt and "구글지도 보기" in ftxt, ftxt[:140])
+            href = first.locator("a.place-map").get_attribute("href")
+            rec("폴백 카드 지도 링크 = 구글지도 검색 URL", href.startswith("https://www.google.com/maps/search/?api=1&query="), href[:110])
+            attr_txt = text_of(page, ".places-attribution")
+            rec("폴백 출처 표기(실시간 정보 출처: Google · HARU TRIP 기본 추천)", "출처: Google" in attr_txt and "HARU TRIP" in attr_txt, attr_txt)
+        page.locator('[data-places-tab="food"]').click()
+        rec("맛집 탭 클릭: 맛집 패널만 표시", page.locator('[data-places-panel="food"]').is_visible() and not page.locator('[data-places-panel="lodging"]').is_visible())
+        if not LIVE:
+            ftxt2 = page.locator('[data-places-panel="food"] .place-card').first.inner_text()
+            rec("폴백 맛집 카드: 도쿄 기본 추천 3곳(스시다이 본점 등)", "스시다이 본점" in ftxt2 and page.locator('[data-places-panel="food"] .place-card').count() == 3, ftxt2[:120])
+        page.locator('#places-block').scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        page.screenshot(path=os.path.join(EVID, "14_desktop_places_food.png"))
+        page.locator('[data-places-tab="lodging"]').click()
+        rec("숙소 탭 복귀", page.locator('[data-places-panel="lodging"]').is_visible() and not page.locator('[data-places-panel="food"]').is_visible())
+        page.screenshot(path=os.path.join(EVID, "14b_desktop_places_lodging.png"))
+        page.locator("#places-load-btn").click()
+        page.wait_for_function("() => /실시간 숙소|준비 중|기본 추천/.test((document.getElementById('toast') || {}).textContent || '')", timeout=20000)
+        toast_places = text_of(page, "#toast")
+        rec("'숙소/맛집 불러오기' 클릭 → 결과 안내 토스트(성공/준비 중/기본 추천)", any(k in toast_places for k in ("실시간 숙소", "준비 중", "기본 추천")), toast_places)
+        if not LIVE:
+            rec("키 미설정 상태 버튼 클릭: 폴백 유지·안내 토스트", "준비 중" in toast_places and page.locator('[data-places-panel="lodging"] .place-card').count() == 3 and page.locator("#places-block").get_attribute("data-places-mode") == "fallback", toast_places)
+        page.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status !== 'loading'; }", timeout=15000)
+        page.locator(".trip-summary").scroll_into_view_if_needed()
+
         # 5. budget math
         rec("경비: 1인 예상 경비 표시 = 계산 엔진 값", text_of(page, "#budget-per-person") == krw(bud["perPerson"]), f"{text_of(page, '#budget-per-person')} vs {krw(bud['perPerson'])}")
         rec("경비: 카테고리 6행 표시", page.locator(".budget-cat").count() == 6)
@@ -239,6 +340,10 @@ def main():
         rec("직접 추가 항목 비용 표시 15,000원", "15,000원" in page.locator(".plan-item:has-text('테스트 추가 일정')").inner_text())
 
         # 8. drag reorder (day 2 item index 2 -> index 0)
+        # 항목 추가 직후 부드러운 스크롤 애니메이션 중에 드래그하면 좌표가 흔들리므로 스크롤이 멈춘 뒤 시작한다
+        page.wait_for_timeout(450)
+        page.locator(".plan-item[data-day='2'][data-index='2']").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
         st_drag = get_state(page)
         drag_names = [it["name"] for it in st_drag["itinerary"][2]["items"]]
         src = page.locator(".plan-item[data-day='2'][data-index='2']")
@@ -292,7 +397,7 @@ def main():
         toast_txt = text_of(page, "#toast")
         rec("공유 완료 토스트 표시", "복사" in toast_txt, toast_txt)
 
-        fresh = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        fresh = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         fpage = fresh.new_page()
         fpage.goto(shared_url, wait_until="networkidle", timeout=60000)
         fpage.wait_for_selector("#result:not([hidden]) .day-card")
@@ -302,7 +407,7 @@ def main():
         fresh.close()
 
         # 12. short URL auto-generate (no p)
-        short = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        short = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         spage = short.new_page()
         spage.goto(base + "?dest=osaka&days=3&who=couple&style=activity&budget=1000000", wait_until="networkidle", timeout=60000)
         spage.wait_for_selector("#result:not([hidden]) .day-card")
@@ -312,7 +417,7 @@ def main():
         short.close()
 
         # 12b. NEW: expanded city + party counts 3 adults + 1 child + memo + kakao + maps
-        feat = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        feat = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         try:
             feat.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
         except Exception:
@@ -367,7 +472,7 @@ def main():
         feat.close()
 
         # 12c. custom city input
-        cust = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        cust = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         cpage = cust.new_page()
         cpage.goto(base, wait_until="networkidle", timeout=60000)
         cpage.wait_for_selector("#region-tabs .region-tab")
@@ -391,7 +496,7 @@ def main():
         cust.close()
 
         # 12d. domestic map provider (Naver Map for kr cities)
-        dom = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        dom = open_context(browser, viewport={"width": 1440, "height": 900}, locale="ko-KR")
         dpage = dom.new_page()
         dpage.goto(base + "?dest=jeju&days=2&who=couple&style=relax&budget=600000", wait_until="networkidle", timeout=60000)
         dpage.wait_for_selector("#result:not([hidden]) .day-card")
@@ -452,7 +557,7 @@ def main():
             const m = await fetch('manifest.webmanifest').then(r => r.json());
             let regs = await navigator.serviceWorker.getRegistrations();
             if (!regs.length) { await new Promise(r => setTimeout(r, 1500)); regs = await navigator.serviceWorker.getRegistrations(); }
-            const assets = ['index.html','css/style.css','js/config.js','js/data-cities.js','js/planner.js','js/app.js','manifest.webmanifest','sw.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon.svg'];
+            const assets = ['index.html','css/style.css','js/config.js','js/data-cities.js','js/planner.js','js/data-places.js','js/app.js','manifest.webmanifest','sw.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon.svg'];
             const status = {};
             for (const a of assets) { try { const r = await fetch(a, {cache:'no-store'}); status[a] = r.status; } catch (e) { status[a] = 'ERR'; } }
             return { name: m.name, short: m.short_name, display: m.display, start: m.start_url, icons: m.icons.length, sw: regs.length, status };
@@ -460,14 +565,70 @@ def main():
         rec("PWA manifest: 이름·standalone·start_url·아이콘", "HARU TRIP" in pwa["name"] and pwa["display"] == "standalone" and pwa["start"] == "./" and pwa["icons"] >= 3, str(pwa)[:300])
         rec("서비스 워커 등록됨", pwa["sw"] >= 1, pwa["sw"])
         bad_assets = {k: v for k, v in pwa["status"].items() if v != 200}
-        rec("전체 에셋 HTTP 200(13개)", not bad_assets, str(bad_assets))
+        rec("전체 에셋 HTTP 200(14개)", not bad_assets, str(bad_assets))
 
         rec("데스크톱 콘솔·페이지 오류 없음", not errors, str(errors[:3]))
         ctx.close()
 
+        # ========================= PLACES 실시간 모의 검증 =========================
+        # Worker 시크릿 PLACES_API_KEY 등록(내일) 시 코드 수정 없이 실시간 카드로 전환되는 흐름을 모의 응답으로 검증한다.
+        pl = open_mock_context(browser, "live", viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        pl_errors = []
+        ppage = pl.new_page()
+        collect_errors(ppage, pl_errors)
+        ppage.goto(base + "?dest=tokyo&days=3&who=couple&style=food&budget=1200000", wait_until="networkidle", timeout=60000)
+        ppage.wait_for_selector("#result:not([hidden]) .day-card")
+        ppage.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status === 'ready'; }", timeout=20000)
+        rec("모의 실시간: places_configured=true → /places/search 조회 후 실시간 카드 3+3", ppage.locator("#places-block").get_attribute("data-places-mode") == "live" and ppage.locator('[data-places-panel="lodging"] .place-card[data-place-source="google"]').count() == 3 and ppage.locator('[data-places-panel="food"] .place-card[data-place-source="google"]').count() == 3)
+        c0 = ppage.locator('[data-places-panel="lodging"] .place-card').first
+        c0txt = c0.inner_text()
+        rec("실시간 숙소 카드: 이름·★4.6 (1,234)·영업 중·가격대·주소·구글지도 보기", all(k in c0txt for k in ["호텔 그레이스리 신주쿠", "★4.6 (1,234)", "영업 중", "₩₩ 보통", "東京都新宿区西新宿3-20-2", "구글지도 보기"]), c0txt[:200])
+        c0img = c0.locator("img.place-photo")
+        rec("실시간 카드 사진 썸네일 = Worker /places/photo?w=400&name=...", c0img.count() == 1 and "/places/photo?w=400&name=" in (c0img.get_attribute("src") or ""), str(c0img.get_attribute("src"))[:120])
+        c1 = ppage.locator('[data-places-panel="lodging"] .place-card').nth(1)
+        c1txt = c1.inner_text()
+        rec("실시간 카드: 영업 종료 상태·사진 없는 곳은 이미지 없이 엠블럼 폴백", "영업 종료" in c1txt and c1.locator("img.place-photo").count() == 0, c1txt[:140])
+        c2txt = ppage.locator('[data-places-panel="lodging"] .place-card').nth(2).inner_text()
+        rec("실시간 카드: 영업시간 미확인·가격대 없음 표시 자연스러움", "영업시간 확인 필요" in c2txt and "₩" not in c2txt.split("\n")[3] if len(c2txt.split("\n")) > 3 else True, c2txt[:140])
+        attr_live = ppage.locator(".places-attribution").inner_text()
+        rec("실시간 카드 하단 출처 표기 '정보 제공: Google'", "정보 제공: Google" in attr_live, attr_live)
+        rec("실시간 상태 배지 '실시간 Google 정보'", "실시간 Google 정보" in text_of(ppage, "#places-status"), text_of(ppage, "#places-status"))
+        rec("모의 실시간: 콘솔·페이지 오류 없음", not pl_errors, str(pl_errors[:3]))
+        ppage.locator("#places-block").scroll_into_view_if_needed()
+        ppage.wait_for_timeout(300)
+        ppage.screenshot(path=os.path.join(EVID, "15_desktop_places_live_mock.png"))
+        pl.close()
+
+        # 일일 한도 소진(quota.remaining=0) → 429를 부르지 않고 폴백
+        ql = open_mock_context(browser, "quota0", viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        q_errors = []
+        q_reqs = []
+        qpage = ql.new_page()
+        collect_errors(qpage, q_errors)
+        qpage.on("request", lambda r: q_reqs.append(r.url) if "haru-trip-places" in r.url else None)
+        qpage.goto(base + "?dest=tokyo&days=3&who=couple&style=food&budget=1200000", wait_until="networkidle", timeout=60000)
+        qpage.wait_for_selector("#result:not([hidden]) .day-card")
+        qpage.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status === 'error'; }", timeout=20000)
+        rec("일일 한도 소진: /places/search 호출 없이 기본 추천 3+3 폴백·한도 안내", qpage.locator('[data-places-panel="lodging"] .place-card').count() == 3 and qpage.locator('[data-places-panel="food"] .place-card').count() == 3 and "한도" in text_of(qpage, "#places-note") and not any("/places/search" in u for u in q_reqs), f"note={text_of(qpage, '#places-note')} reqs={q_reqs}")
+        rec("일일 한도 소진: 콘솔·페이지 오류 없음", not q_errors, str(q_errors[:3]))
+        ql.close()
+
+        # Worker가 500을 돌려주는 경우에도 페이지 예외 없이 폴백 유지
+        el = open_mock_context(browser, "search500", viewport={"width": 1440, "height": 900}, locale="ko-KR")
+        e_errors = []
+        epage = el.new_page()
+        epage.on("pageerror", lambda err: e_errors.append("pageerror: " + str(err)))
+        epage.goto(base + "?dest=tokyo&days=3&who=couple&style=food&budget=1200000", wait_until="networkidle", timeout=60000)
+        epage.wait_for_selector("#result:not([hidden]) .day-card")
+        epage.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status === 'error'; }", timeout=20000)
+        rec("Worker 500 오류 시에도 깨진 UI 없이 기본 추천 3+3 폴백", epage.locator('[data-places-panel="lodging"] .place-card').count() == 3 and epage.locator('[data-places-panel="food"] .place-card').count() == 3 and epage.locator("#places-block").get_attribute("data-places-mode") == "fallback" and "불러오지 못" in text_of(epage, "#places-note"), text_of(epage, "#places-note"))
+        rec("Worker 500 오류 시 페이지 예외 없음", not e_errors, str(e_errors[:3]))
+        el.close()
+        PLACES_MOCK_STATE["mode"] = "unconfigured"
+
         # ========================= MOBILE 390 =========================
         errors.clear()
-        mctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2, locale="ko-KR")
+        mctx = open_context(browser, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2, locale="ko-KR")
         mpage = mctx.new_page()
         collect_errors(mpage, errors)
         mpage.goto(base, wait_until="networkidle", timeout=60000)
@@ -484,11 +645,23 @@ def main():
         mpage.locator("#generate-btn").click()
         mpage.wait_for_selector("#result:not([hidden]) .day-card")
         mpage.wait_for_timeout(900)
+        mpage.wait_for_function("() => { const p = window.HaruTrip.getPlaces(); return p && p.status !== 'idle' && p.status !== 'loading'; }", timeout=20000)
         rec("모바일: 다낭 4일 아이동반 휴양 생성 → 4일·16항목", mpage.locator(".day-card").count() == 4 and mpage.locator(".plan-item").count() == 16, mpage.locator(".plan-item").count())
         mst = get_state(mpage)
         rec("모바일 상태: dest=danang·who=kids·style=relax", mst["dest"] == "danang" and mst["who"] == "kids" and mst["style"] == "relax")
         overflow1 = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         rec("모바일 390px: 결과 화면 가로 넘침 없음", overflow1 <= 1, overflow1)
+        m_places_ok = mpage.locator("#places-block").count() == 1 and mpage.locator('[data-places-panel="lodging"] .place-card').count() == 3 and mpage.locator('[data-places-panel="food"] .place-card').count() == 3
+        if not LIVE:
+            m_places_ok = m_places_ok and "인터컨티넨탈 다낭 선펜 브리지" in mpage.locator('[data-places-panel="lodging"] .place-card').first.inner_text()
+        rec("모바일: 현지 추천 숙소·맛집 카드 3+3 표시(다낭)", m_places_ok)
+        mpage.locator('[data-places-tab="food"]').click()
+        rec("모바일: 맛집 탭 전환", mpage.locator('[data-places-panel="food"]').is_visible() and not mpage.locator('[data-places-panel="lodging"]').is_visible())
+        mpage.locator("#places-block").scroll_into_view_if_needed()
+        mpage.wait_for_timeout(200)
+        overflow_p = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        rec("모바일 390px: 숙소·맛집 섹션 가로 넘침 없음", overflow_p <= 1, overflow_p)
+        mpage.screenshot(path=os.path.join(EVID, "16_mobile390_places.png"))
         mpage.locator(".trip-summary").scroll_into_view_if_needed()
         mpage.wait_for_timeout(300)
         mpage.screenshot(path=os.path.join(EVID, "08_mobile390_result_top.png"))

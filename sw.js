@@ -1,13 +1,14 @@
 /* HARU TRIP service worker: 앱 셸 캐시 + 오프라인 대응 */
-const CACHE_NAME = 'haru-trip-v1.1.1';
+const CACHE_NAME = 'haru-trip-v1.1.2';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/style.css?v=1.1.1',
-  './js/config.js?v=1.1.1',
-  './js/data-cities.js?v=1.1.1',
-  './js/planner.js?v=1.1.1',
-  './js/app.js?v=1.1.1',
+  './css/style.css?v=1.1.2',
+  './js/config.js?v=1.1.2',
+  './js/data-cities.js?v=1.1.2',
+  './js/planner.js?v=1.1.2',
+  './js/data-places.js?v=1.1.2',
+  './js/app.js?v=1.1.2',
   './manifest.webmanifest',
   './icons/favicon.svg',
   './icons/icon-192.png',
@@ -34,6 +35,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') { return; }
   const url = new URL(req.url);
+  /* 외부 API(Cloudflare Worker의 실시간 장소 정보)는 서비스 워커가 가로채지 않고 네트워크로 바로 보낸다 */
   if (url.origin !== self.location.origin) { return; }
 
   /* 페이지 이동은 네트워크 우선, 실패 시 캐시된 index.html */

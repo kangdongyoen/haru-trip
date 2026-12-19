@@ -1,7 +1,8 @@
 {
   "name": "HARU TRIP | 여행 일정 플래너",
   "short_name": "하루트립",
-  "description": "국내·일본·동남아·중화권·유럽·미주 20개 도시와 직접 입력 도시까지. 기간·동행 인원·스타일을 고르면 일자별 동선, 예상 경비, 지도 링크, 짐 싸기 체크리스트를 10초 만에 짜주는 무료 여행 일정 플래너",
+  "description": "국내·일본·동남아·중화권·유럽·미주 20개 도시와 직접 입력 도시까지. 기간·동행 인원·스타일을 고르면 일자별 동선, 예상 경비, 지도 링크, 짐 싸기 체크리스트를 10초 만에 짜주고 현지 추천 숙소·맛집 정보까지 보여주는 무료 여행 일정 플래너",
+  "version": "1.1.2",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
@@ -11,9 +12,29 @@
   "background_color": "#f7f5ef",
   "theme_color": "#0e1116",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
